@@ -248,8 +248,8 @@ input[type=password]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(-
 
     <div class="grid3">
       <div class="field">
-        <label>款号 / 工序</label>
-        <input type="text" id="f-item" list="item-list" placeholder="如 2/50、10斤全" autocomplete="off">
+        <label>款号 / 工序 <span style="color:#9aa0a6">（选填）</span></label>
+        <input type="text" id="f-item" list="item-list" placeholder="不填也行，直接记笔数" autocomplete="off">
         <datalist id="item-list"></datalist>
       </div>
       <div class="field">
@@ -279,7 +279,7 @@ input[type=password]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(-
   <div class="card">
     <h3><span id="day-title">今日明细</span> <span class="sub" id="day-sub"></span></h3>
     <div id="day-list" class="list"></div>
-    <div class="sumline"><span>双方合计</span><b id="day-total">0.00 元</b></div>
+    <div class="sumline"><span id="day-total-label">当日合计</span><b id="day-total">0.00 元</b></div>
   </div>
 </section>
 
@@ -350,6 +350,7 @@ input[type=password]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(-
       <label>新密码（留空表示不改；保存时会让你验证一次当前密码）</label>
       <input type="password" id="s-pw-new" placeholder="至少 4 位">
     </div>
+    <div id="pw-status" style="font-size:13px;color:var(--muted);line-height:1.8;margin:4px 0 10px"></div>
     <div class="row-btns"><button class="btn primary" id="s-save">保存设置</button></div>
     <div class="msg" id="set-msg"></div>
   </div>
@@ -382,7 +383,7 @@ input[type=password]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(-
         </div>
       </div>
     </div>
-    <div class="field"><label>款号 / 工序</label><input type="text" id="e-item"></div>
+    <div class="field"><label>款号 / 工序（选填）</label><input type="text" id="e-item"></div>
     <div class="grid2">
       <div class="field"><label>件数</label><input type="text" id="e-qty" inputmode="decimal"></div>
       <div class="field"><label>单价（元）</label><input type="text" id="e-price" inputmode="decimal"></div>
@@ -411,7 +412,8 @@ const DEFAULT_STATE = {
   entries: [],        // {id,date,item,qty,price(分),note,by,ts,upd,fix?}
   checks: {},         // { 'YYYY-MM-DD': {by, at, hash} }
   lastExport: 0,
-  pw: { a: "", b: "" } // 身份密码的派生校验值（不存明文）
+  pw: { a: "", b: "" }, // 身份密码的派生校验值（不存明文；空的表示该身份还没设密码）
+  pwSet: { a: 0, b: 0 } // 各自密码的设置时间，用于提示"该身份是否已被设置"
 };
 
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -622,10 +624,32 @@ function matchDay(date) {
   items.forEach((item) => {
     const as = A.filter((e) => e.item === item);
     const bs = B.filter((e) => e.item === item);
-    const n = Math.max(as.length, bs.length);
-    for (let i = 0; i < n; i++) rows.push({ item, a: as[i] || null, b: bs[i] || null });
+    pairUp(as, bs).forEach((p, i) => rows.push({ item, idx: i, a: p[0], b: p[1] }));
   });
   return rows;
+}
+
+/* 两边配对：先配「件数+单价完全一样」的，剩下的按顺序配，多出来的单独列
+   —— 款号不填时全靠这一步把相同的账对上，避免乱报差异 */
+function pairUp(as, bs) {
+  const usedB = new Array(bs.length).fill(false);
+  const pairs = [];
+  as.forEach((a) => {
+    let j = -1;
+    for (let k = 0; k < bs.length; k++) {
+      if (!usedB[k] && bs[k].qty === a.qty && bs[k].price === a.price) { j = k; break; }
+    }
+    if (j >= 0) { usedB[j] = true; pairs.push([a, bs[j]]); }
+    else pairs.push([a, null]);
+  });
+  let bi = 0;
+  pairs.forEach((p) => {
+    if (p[1]) return;
+    while (bi < bs.length && usedB[bi]) bi++;
+    if (bi < bs.length) { usedB[bi] = true; p[1] = bs[bi]; }
+  });
+  bs.forEach((b, k) => { if (!usedB[k]) pairs.push([null, b]); });
+  return pairs;
 }
 
 function rowStatus(r) {
@@ -643,6 +667,13 @@ const STATUS_TEXT = {
   onlyA: "仅我方", onlyB: "仅对方"
 };
 
+/* 款号是选填的，没填就显示成「未填款号 / 第 N 笔」 */
+function itemLabel(item, idx) {
+  if (item) return item;
+  if (idx == null) return "（未填款号）";
+  return "（未填款号）第 " + (idx + 1) + " 笔";
+}
+
 /* ---- 一天的小计 ---- */
 function dayTotals(date) {
   const A = entriesOfSide(date, "a");
@@ -652,6 +683,19 @@ function dayTotals(date) {
   const qtyA = A.reduce((s, e) => s + e.qty, 0);
   const qtyB = B.reduce((s, e) => s + e.qty, 0);
   return { sumA, sumB, qtyA, qtyB, nA: A.length, nB: B.length };
+}
+
+/* 当天应计入的金额：跟随「结算口径」
+   check = 双方核对同一份账，同一款号只算一次（差异项按我方值）
+   sum   = 双方各自计件，两方相加 */
+function dayNetTotal(date) {
+  const t = dayTotals(date);
+  if (S.mode === "sum") return t.sumA + t.sumB;
+  return matchDay(date).reduce((s, r) => {
+    const st = r.a && r.b ? "pair" : (r.a ? "onlyA" : "onlyB");
+    if (st === "onlyB") return s + amtOf(r.b);
+    return s + amtOf(r.a || r.b);
+  }, 0);
 }
 function dayStatus(date) {
   const t = dayTotals(date);
@@ -811,7 +855,7 @@ function renderEntry() {
       const mine = e.by === S.me;
       return '<div class="li">' +
         '<div class="m">' +
-          '<div class="t1">' + esc(e.item) +
+          '<div class="t1">' + esc(itemLabel(e.item)) +
             '<span class="tag ' + (e.by === "a" ? "a" : "b") + '">' + esc(nameOf(e.by)) + '</span>' +
             (mine ? '' : '<span class="tag mut">只读</span>') +
             (e.note ? '<span class="tag mut">' + esc(e.note) + '</span>' : '') +
@@ -824,7 +868,9 @@ function renderEntry() {
   }
 
   const t = dayTotals(date);
-  $("#day-total").textContent = fmtMoney(t.sumA + t.sumB) + " 元";
+  const lb = $("#day-total-label");
+  if (lb) lb.textContent = S.mode === "sum" ? "双方合计" : "核对后合计（同款只算一次）";
+  $("#day-total").textContent = fmtMoney(dayNetTotal(date)) + " 元";
 }
 
 function submitEntry() {
@@ -833,7 +879,6 @@ function submitEntry() {
   const qty = toQty($("#f-qty").value);
   const price = toCents($("#f-price").value);
 
-  if (!item) { setFormMsg("请填写款号或工序", "err"); $("#f-item").focus(); return; }
   if (qty == null || qty <= 0) { setFormMsg("件数要填一个大于 0 的数字", "err"); $("#f-qty").focus(); return; }
   if (price == null || price < 0) { setFormMsg("单价要填数字（可以是 0）", "err"); $("#f-price").focus(); return; }
 
@@ -898,7 +943,7 @@ function renderCheck() {
         : '<span class="side no">—</span>';
 
       html += '<div class="dr' + (isDiff ? " badrow" : "") + '">' +
-        '<div class="item">' + esc(r.item) +
+        '<div class="item">' + esc(itemLabel(r.item, r.idx)) +
           (isDiff ? ' <span class="tag bad">' + STATUS_TEXT[s] + '</span>' : '') + '</div>' +
         '<div class="side' + (isDiff && r.a && r.b && r.a.qty !== r.b.qty ? " diffv" : "") + '">' +
           (r.a ? fmtQty(r.a.qty) + ' × ' + fmtPrice(r.a.price) + '<small>' + fmtMoney(amtOf(r.a)) + '</small>' : '<span class="no">—</span>') +
@@ -918,7 +963,11 @@ function renderCheck() {
     html += '<div class="dfoot">' +
       '<div class="s">' + esc(nameOf("a")) + ' <b>' + fmtQty(t.qtyA) + '</b> 件 · <b>' + fmtMoney(t.sumA) + '</b> 元</div>' +
       '<div class="s">' + esc(nameOf("b")) + ' <b>' + fmtQty(t.qtyB) + '</b> 件 · <b>' + fmtMoney(t.sumB) + '</b> 元</div>' +
-      '<div class="s">合计 <b>' + fmtMoney(t.sumA + t.sumB) + '</b> 元</div>' +
+      '<div class="s">' +
+        (S.mode === "sum" ? "合计" : "核对后合计") +
+        ' <b>' + fmtMoney(dayNetTotal(d)) + '</b> 元' +
+        (S.mode === "sum" ? "" : '<span style="color:#6b7280;font-size:12px"> （同一款号只算一次）</span>') +
+      '</div>' +
     '</div></div></div>';
   });
 
@@ -954,6 +1003,11 @@ async function dayDigest(date) {
 
 /* 让对方密码来授权 */
 async function askPassword(by, why) {
+  if (!S.pw[by]) {
+    alert("「" + nameOf(by) + "」还没有设置身份密码。\n" +
+      "订正她的记录需要她本人先在自己手机上设置密码，然后把密码告诉你，或者由她本人来改。");
+    return false;
+  }
   const pw = prompt("「" + nameOf(by) + "」的记录要改动，需要她的密码确认（" + why + "）：");
   if (pw == null) return false;
   if (!pw) { alert("没有输入密码"); return false; }
@@ -962,8 +1016,30 @@ async function askPassword(by, why) {
   return true;
 }
 
+/* 第一次给某个身份设置密码：必须由本人在场输入 */
+async function setIdentityPassword(by) {
+  const pw = prompt("请「" + nameOf(by) + "」本人输入她要用的身份密码（至少 4 位）：\n\n" +
+    "注意：这个密码只有她该知道。设置后，别人改她的记录都要经过她同意。");
+  if (pw == null) return false;
+  if (!pw || pw.length < 4) { alert("密码至少要 4 位"); return false; }
+  S.pw[by] = await deriveCheck(pw, SALT, "pw:" + by);
+  S.pwSet = S.pwSet || {};
+  S.pwSet[by] = Date.now();
+  await saveState();
+  alert("「" + nameOf(by) + "」的身份密码已设置。");
+  return true;
+}
+
 /* 切换身份时的登录校验 */
 async function verifyLogin(by) {
+  if (!S.pw[by]) {
+    if (!confirm("「" + nameOf(by) + "」的身份密码还没有设置。\n\n" +
+      "如果这台手机是她的，请把手机交给她本人来设置。\n现在让她设置吗？")) return false;
+    const done = await setIdentityPassword(by);
+    if (!done) return false;
+    renderData();
+    return true;
+  }
   const pw = prompt("切换到「" + nameOf(by) + "」需要输入她的身份密码：");
   if (pw == null) return false;
   if (!pw) { alert("没有输入密码"); return false; }
@@ -1045,7 +1121,7 @@ function renderReport() {
   M.byItem.forEach((o) => {
     const priceTxt = o.prices.length === 1 ? fmtPrice(o.prices[0]) : "多个";
     const pct = M.totalAmount ? (o.amount / M.totalAmount * 100) : 0;
-    html += '<tr><td>' + esc(o.item) + '</td><td>' + fmtQty(o.qty) + '</td><td>' + priceTxt +
+    html += '<tr><td>' + esc(itemLabel(o.item)) + '</td><td>' + fmtQty(o.qty) + '</td><td>' + priceTxt +
       '</td><td>' + fmtMoney(o.amount) + '</td><td>' + pct.toFixed(1) + '%</td></tr>';
   });
   html += '</tbody><tfoot><tr><td>合计</td><td>' + fmtQty(M.totalQty) + '</td><td></td><td>' +
@@ -1071,7 +1147,7 @@ function renderReport() {
       '</th><th>差额</th></tr></thead><tbody>';
     M.diffs.forEach((x) => {
       const aa = amtOf(x.a), bb = amtOf(x.b);
-      html += '<tr><td>' + fmtDate(x.date) + '</td><td>' + esc(x.item) + '</td>' +
+      html += '<tr><td>' + fmtDate(x.date) + '</td><td>' + esc(itemLabel(x.item)) + '</td>' +
         '<td>' + fmtQty(x.a.qty) + '×' + fmtPrice(x.a.price) + '</td>' +
         '<td>' + fmtQty(x.b.qty) + '×' + fmtPrice(x.b.price) + '</td>' +
         '<td style="color:var(--bad)">' + fmtMoney(aa - bb) + '</td></tr>';
@@ -1083,7 +1159,7 @@ function renderReport() {
   html += '<div class="card"><h3>全部明细 <span class="sub">' + M.detail.length + ' 条</span></h3><div class="tblwrap"><table>' +
     '<thead><tr><th>日期</th><th>款号</th><th>件数</th><th>单价</th><th>金额</th><th>来源</th></tr></thead><tbody>';
   M.detail.forEach((r) => {
-    html += '<tr><td>' + fmtDate(r.date) + '</td><td>' + esc(r.item) + '</td><td>' + fmtQty(r.qty) +
+    html += '<tr><td>' + fmtDate(r.date) + '</td><td>' + esc(itemLabel(r.item)) + '</td><td>' + fmtQty(r.qty) +
       '</td><td>' + fmtPrice(r.price) + '</td><td>' + fmtMoney(r.amount) + '</td><td style="font-size:12px;color:' +
       (r.flag ? "var(--warn)" : "var(--muted)") + '">' + esc(r.src) + '</td></tr>';
   });
@@ -1106,6 +1182,24 @@ function renderData() {
   $("#s-name-b").value = S.names.b;
   $("#s-mode").value = S.mode;
   $("#who-now").textContent = nameOf(S.me);
+
+  // 两个身份密码的设置状态
+  const fmtTs = (t) => {
+    const d = new Date(t);
+    return (d.getMonth() + 1) + "月" + d.getDate() + "日 " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+  };
+  const line = (by) => {
+    const set = !!S.pw[by];
+    const t = (S.pwSet && S.pwSet[by]) ? fmtTs(S.pwSet[by]) : "";
+    return '<div><span class="tag ' + (set ? "ok" : "warn") + '">' + esc(nameOf(by)) + '</span> ' +
+      (set ? "身份密码已设置" + (t ? "（" + t + "）" : "") : "还没设密码 —— 由她本人在自己手机上设置") + '</div>';
+  };
+  const ps = $("#pw-status");
+  if (ps) {
+    ps.innerHTML = line("a") + line("b") +
+      '<div style="margin-top:6px;color:#6b7280">身份密码只有本人该知道；对方没设密码时，你也没法替他设。</div>';
+  }
+
   const el = $("#data-msg");
   if (S.lastExport) {
     const days = Math.floor((Date.now() - S.lastExport) / 86400000);
@@ -1153,7 +1247,7 @@ async function exportJSON() {
 function exportAllCSV() {
   const rows = [["日期", "提交人", "款号/工序", "件数", "单价", "金额", "备注", "录入时间"]];
   S.entries.slice().sort((a, b) => a.date.localeCompare(b.date) || a.ts - b.ts).forEach((e) => {
-    rows.push([e.date, nameOf(e.by), e.item, e.qty, fmtPrice(e.price), fmtMoney(amtOf(e)),
+    rows.push([e.date, nameOf(e.by), itemLabel(e.item), e.qty, fmtPrice(e.price), fmtMoney(amtOf(e)),
       e.note || "", new Date(e.ts).toLocaleString("zh-CN")]);
   });
   download("记件账本-全部明细-" + todayStr() + ".csv", toCSV(rows), "text/csv");
@@ -1167,7 +1261,7 @@ function exportReportCSV() {
   rows.push([]);
   rows.push(["按款号汇总"]);
   rows.push(["款号/工序", "件数", "单价", "金额"]);
-  M.byItem.forEach((o) => rows.push([o.item, o.qty, o.prices.length === 1 ? fmtPrice(o.prices[0]) : "多个", fmtMoney(o.amount)]));
+  M.byItem.forEach((o) => rows.push([itemLabel(o.item), o.qty, o.prices.length === 1 ? fmtPrice(o.prices[0]) : "多个", fmtMoney(o.amount)]));
   rows.push(["合计", M.totalQty, "", fmtMoney(M.totalAmount)]);
   rows.push([]);
   rows.push(["全部明细"]);
@@ -1177,7 +1271,7 @@ function exportReportCSV() {
     rows.push([]);
     rows.push(["差异清单"]);
     rows.push(["日期", "款号", nameOf("a") + "件数", nameOf("a") + "单价", nameOf("b") + "件数", nameOf("b") + "单价", "差额"]);
-    M.diffs.forEach((x) => rows.push([x.date, x.item, x.a.qty, fmtPrice(x.a.price), x.b.qty, fmtPrice(x.b.price),
+    M.diffs.forEach((x) => rows.push([x.date, itemLabel(x.item), x.a.qty, fmtPrice(x.a.price), x.b.qty, fmtPrice(x.b.price),
       fmtMoney(amtOf(x.a) - amtOf(x.b))]));
   }
   download("记件账本-月报-" + month + ".csv", toCSV(rows), "text/csv");
@@ -1271,8 +1365,8 @@ function saveEdit() {
   const qty = toQty($("#e-qty").value);
   const price = toCents($("#e-price").value);
   const item = $("#e-item").value.trim();
-  if (!item || qty == null || qty <= 0 || price == null || price < 0) {
-    alert("请检查款号、件数、单价");
+  if (qty == null || qty <= 0 || price == null || price < 0) {
+    alert("请检查件数和单价");
     return;
   }
   updateEntry(editingId, {
@@ -1455,25 +1549,40 @@ function lockErr(msg) { $("#lock-err").textContent = msg || ""; }
 function renderLockSetup() {
   const legacy = !!localStorage.getItem(LEGACY_KEY);
   $("#lock-body").innerHTML =
-    '<div class="field"><label>账本密码（两人共用，打开账本时输入）</label>' +
+    '<div class="field"><label>账本密码（两人用同一个，打开账本时输入）</label>' +
       '<input type="password" id="l-master" placeholder="至少 4 位"></div>' +
-    '<div class="field"><label>我的身份密码</label><input type="password" id="l-pw-a" placeholder="至少 4 位"></div>' +
-    '<div class="field"><label>老板娘的身份密码</label><input type="password" id="l-pw-b" placeholder="至少 4 位"></div>' +
+    '<div class="field"><label>这台手机上，我是</label>' +
+      '<div class="seg wide" id="l-who">' +
+        '<button data-who="a" class="on">我</button><button data-who="b">老板娘</button>' +
+      '</div></div>' +
+    '<div class="field"><label>我自己的身份密码（只有你自己知道）</label>' +
+      '<input type="password" id="l-pw" placeholder="至少 4 位"></div>' +
     '<button class="btn primary block" id="l-go">' + (legacy ? "创建加密账本（会导入旧数据）" : "创建账本") + '</button>' +
-    '<div class="lockhint">账本密码两人都要知道，否则看不到共同的账；身份密码各自保密，决定"这笔是谁记的"，也能挡住对方替你改数。<br>忘了密码数据就打不开了，请记在纸上。</div>';
-  $("#l-go").addEventListener("click", setupLedger);
+    '<div class="lockhint">账本密码两人都要知道，否则看不到共同的账。<br>' +
+      '身份密码只属于你自己——对方的密码由她本人在她自己手机上设置，你不用知道，也不该知道。<br>' +
+      '忘了密码数据就打不开了，请记在纸上。</div>';
+
+  let who = "a";
+  $$("#l-who button").forEach((b) => b.addEventListener("click", () => {
+    who = b.dataset.who;
+    $$("#l-who button").forEach((x) => x.classList.toggle("on", x.dataset.who === who));
+  }));
+  $("#l-go").addEventListener("click", () => setupLedger(who));
 }
 
-async function setupLedger() {
-  const mp = $("#l-master").value, pa = $("#l-pw-a").value, pb = $("#l-pw-b").value;
-  if (mp.length < 4 || pa.length < 4 || pb.length < 4) { lockErr("每个密码至少 4 位"); return; }
-  if (pa === pb) { lockErr("两个人的身份密码不能一样"); return; }
+async function setupLedger(who) {
+  const mp = $("#l-master").value, pw = $("#l-pw").value;
+  if (mp.length < 4) { lockErr("账本密码至少 4 位"); return; }
+  if (pw.length < 4) { lockErr("身份密码至少 4 位"); return; }
   lockErr("正在创建…");
   SALT = newSalt();
   masterKey = await deriveMaster(mp, SALT);
   S = clone(DEFAULT_STATE);
-  S.pw = { a: await deriveCheck(pa, SALT, "pw:a"), b: await deriveCheck(pb, SALT, "pw:b") };
-  S.me = "a";
+  S.pw = { a: "", b: "" };
+  S.pwSet = { a: 0, b: 0 };
+  S.pw[who] = await deriveCheck(pw, SALT, "pw:" + who);
+  S.pwSet[who] = Date.now();
+  S.me = who;
 
   // 导入旧版明文数据
   const legacyRaw = localStorage.getItem(LEGACY_KEY);
