@@ -1,0 +1,1549 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>记件账本 · 双人核对</title>
+<style>
+:root{
+  --bg:#f4f5f7; --card:#fff; --line:#e3e6ea; --line2:#eef0f3;
+  --text:#1f2430; --muted:#6b7280; --accent:#2563eb; --accent-soft:#eaf1ff;
+  --ok:#0f9d58; --ok-soft:#e8f7ee; --warn:#c77700; --warn-soft:#fff6e5; --bad:#d92d20; --bad-soft:#fdecea;
+  --r:12px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",Roboto,sans-serif;
+  background:var(--bg); color:var(--text); font-size:15px; line-height:1.5;
+  padding-bottom:calc(24px + env(safe-area-inset-bottom));
+  -webkit-text-size-adjust:100%;
+}
+.wrap{max-width:880px;margin:0 auto;padding:0 12px}
+
+/* 顶栏 */
+header{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.head{display:flex;align-items:center;gap:10px;padding:10px 12px;max-width:880px;margin:0 auto}
+.logo{font-weight:700;font-size:16px;letter-spacing:.5px}
+.logo small{font-weight:400;color:var(--muted);font-size:12px;margin-left:6px}
+.head .spacer{flex:1}
+.who{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.who b{color:var(--text)}
+
+/* 页签 */
+nav{display:flex;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:49px;z-index:19}
+nav button{
+  flex:1;border:0;background:none;padding:11px 4px;font-size:14px;color:var(--muted);
+  font-family:inherit;cursor:pointer;border-bottom:2px solid transparent;font-weight:500;
+}
+nav button.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+
+section{display:none;padding-top:14px}
+section.on{display:block}
+
+/* 卡片 */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 10px;font-size:14px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:8px}
+.card h3 .sub{font-weight:400;color:var(--muted);font-size:12px}
+
+/* 表单 */
+.field{margin-bottom:10px}
+.field > label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+input[type=text],input[type=date],input[type=month],input[type=number],select,textarea{
+  width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;
+  font-size:16px;font-family:inherit;color:var(--text);outline:none;
+}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.inline{display:flex;gap:8px;align-items:center}
+.inline > *{flex:1}
+.inline > .shrink{flex:0 0 auto}
+
+button{font-family:inherit;font-size:14px;cursor:pointer}
+.btn{border:1px solid var(--line);background:#fff;color:var(--text);padding:10px 14px;border-radius:10px;font-weight:500}
+.btn:active{background:#f7f8fa}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.primary:active{background:#1d4ed8}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.ghost{background:transparent}
+.btn.mini{padding:6px 10px;font-size:13px;border-radius:8px}
+.btn.block{width:100%;display:block}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.seg button{border:0;background:none;padding:9px 16px;font-size:14px;color:var(--muted)}
+.seg button.on{background:var(--accent);color:#fff;font-weight:600}
+.seg.wide{display:flex;width:100%}
+.seg.wide button{flex:1}
+
+/* 金额条 */
+.amtbar{display:flex;align-items:baseline;justify-content:space-between;background:#f8fafc;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;margin:12px 0}
+.amtbar span{font-size:13px;color:var(--muted)}
+.amtbar b{font-size:22px;font-variant-numeric:tabular-nums;color:var(--accent)}
+.msg{font-size:13px;padding:8px 10px;border-radius:8px;margin-top:10px;display:none}
+.msg.show{display:block}
+.msg.err{background:var(--bad-soft);color:var(--bad)}
+.msg.good{background:var(--ok-soft);color:var(--ok)}
+
+/* 明细表 */
+.list{margin-top:4px}
+.li{display:grid;grid-template-columns:1fr auto;gap:8px;padding:10px 0;border-top:1px solid var(--line2);align-items:center}
+.li:first-child{border-top:0}
+.li .m{min-width:0}
+.li .t1{font-weight:600;font-size:14px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.li .t2{font-size:12px;color:var(--muted);margin-top:3px;font-variant-numeric:tabular-nums}
+.li .act{display:flex;gap:6px}
+.num{font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:20px;font-weight:500;line-height:1.6;white-space:nowrap}
+.tag.a{background:var(--accent-soft);color:var(--accent)}
+.tag.b{background:#fdeef6;color:#b8177a}
+.tag.ok{background:var(--ok-soft);color:var(--ok)}
+.tag.warn{background:var(--warn-soft);color:var(--warn)}
+.tag.bad{background:var(--bad-soft);color:var(--bad)}
+.tag.mut{background:#f1f2f4;color:var(--muted)}
+
+.empty{text-align:center;color:var(--muted);font-size:13px;padding:22px 10px}
+.sumline{display:flex;justify-content:space-between;font-size:13px;padding:8px 0 0;border-top:1px solid var(--line2);margin-top:8px;color:var(--muted)}
+.sumline b{color:var(--text);font-variant-numeric:tabular-nums}
+
+/* 核对 */
+.daycard{background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin-bottom:12px;overflow:hidden}
+.dayhead{display:flex;align-items:center;gap:8px;padding:11px 14px;background:#fbfbfc;border-bottom:1px solid var(--line2);flex-wrap:wrap}
+.dayhead .d{font-weight:600;font-size:14px}
+.dayhead .w{font-size:12px;color:var(--muted)}
+.dayhead .spacer{flex:1}
+.dbody{padding:4px 14px 12px}
+.dh-row{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;font-size:11px;color:var(--muted);padding:8px 0 4px;border-bottom:1px solid var(--line2)}
+.dh-row > div:nth-child(2){text-align:right}
+.dh-row > div:nth-child(3){text-align:right}
+.dr{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;padding:8px 0;border-bottom:1px solid var(--line2);align-items:center;font-size:13px}
+.dr:last-of-type{border-bottom:0}
+.dr .item{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dr .side{text-align:right;font-variant-numeric:tabular-nums}
+.dr .side small{display:block;font-size:11px;color:var(--muted)}
+.dr .side.no{color:#c2c6cd}
+.dr.badrow{background:#fffafa}
+.dr .side.diffv{color:var(--bad);font-weight:600}
+.dr .acts{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;padding-bottom:2px}
+.dr .acts .btn{padding:5px 10px;font-size:12px;border-radius:8px}
+.dfoot{display:flex;justify-content:space-between;gap:10px;padding:10px 0 0;border-top:1px solid var(--line);font-size:13px;flex-wrap:wrap}
+.dfoot .s{color:var(--muted)}
+.dfoot .s b{color:var(--text);font-variant-numeric:tabular-nums}
+
+/* 月报 */
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.kpi .k{font-size:12px;color:var(--muted)}
+.kpi .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
+.kpi .v small{font-size:12px;font-weight:500;color:var(--muted);margin-left:3px}
+.kpi.hi .v{color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--line2);font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+th{font-size:12px;color:var(--muted);font-weight:500;background:#fbfbfc;position:sticky;top:0}
+tfoot td{font-weight:700;border-top:1px solid var(--line);border-bottom:0}
+.tblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.alert{background:var(--bad-soft);border:1px solid #f6cfcb;color:#8f2118;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:12px}
+.alert.warn{background:var(--warn-soft);border-color:#f2e0bd;color:#7a4b00}
+.alert b{font-weight:700}
+
+/* 弹窗 */
+dialog{border:0;border-radius:16px;padding:0;max-width:440px;width:calc(100% - 32px);box-shadow:0 20px 50px rgba(0,0,0,.22)}
+dialog::backdrop{background:rgba(15,20,30,.45)}
+.dlg-body{padding:18px}
+.dlg-body h3{margin:0 0 14px;font-size:16px}
+
+footer.note{text-align:center;color:var(--muted);font-size:12px;padding:18px 12px 8px;line-height:1.7}
+
+@media (min-width:640px){
+  .kpis{grid-template-columns:repeat(4,1fr)}
+  .grid3{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
+}
+@media (max-width:639px){
+  .grid3{display:block}
+  .grid3 > .field{margin-bottom:10px}
+}
+
+/* 锁屏 */
+#lock{position:fixed;inset:0;background:linear-gradient(160deg,#1e293b,#0f172a);display:flex;align-items:center;justify-content:center;padding:20px;z-index:100}
+#lock.gone{display:none}
+.lockbox{background:#fff;border-radius:18px;padding:22px;width:100%;max-width:380px;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.locklogo{font-size:20px;font-weight:700;letter-spacing:.5px}
+.locksub{font-size:12px;color:var(--muted);margin:4px 0 18px}
+.lockbox .field > label{font-size:12px}
+.lockerr{color:var(--bad);font-size:13px;min-height:20px;margin-top:8px}
+.lockhint{font-size:12px;color:var(--muted);line-height:1.7;margin-top:14px;padding-top:12px;border-top:1px solid var(--line2)}
+input[type=password]{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:16px;font-family:inherit;outline:none}
+input[type=password]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.tamper{border-color:#f3b4ae!important;background:#fff6f5!important}
+.tamper .dayhead{background:#ffecea!important}
+
+/* 打印 */
+@media print{
+  body{background:#fff;padding:0}
+  header,nav,.no-print,footer.note{display:none!important}
+  section{display:none!important}
+  section.on{display:block!important;padding-top:0}
+  .card,.kpi,.daycard{border-color:#ddd;box-shadow:none;break-inside:avoid}
+  .kpis{grid-template-columns:repeat(4,1fr)}
+  .tblwrap{overflow:visible}
+  th{position:static}
+  .print-title{display:block!important}
+}
+.print-title{display:none;font-size:18px;font-weight:700;margin:0 0 4px}
+</style>
+</head>
+<body>
+
+<div id="lock">
+  <div class="lockbox">
+    <div class="locklogo">记件账本</div>
+    <div class="locksub">双人核对 · 本地加密</div>
+    <div id="lock-body"></div>
+    <div class="lockerr" id="lock-err"></div>
+  </div>
+</div>
+
+<header>
+  <div class="head">
+    <div class="logo">记件账本<small>双人核对版</small></div>
+    <div class="spacer"></div>
+    <div class="who">当前身份 <b id="who-now">我</b>
+      <button class="btn mini ghost" id="btn-switch" title="切换录入身份">切换</button>
+    </div>
+  </div>
+</header>
+
+<nav>
+  <button data-view="entry" class="on">录入</button>
+  <button data-view="check">核对</button>
+  <button data-view="report">月报</button>
+  <button data-view="data">数据</button>
+</nav>
+
+<div class="wrap">
+
+<!-- ============ 录入 ============ -->
+<section id="view-entry" class="on">
+  <div class="card">
+    <h3>记一笔 <span class="sub">件数 × 单价 = 金额</span></h3>
+
+    <div class="field">
+      <label>日期</label>
+      <div class="inline">
+        <input type="date" id="f-date">
+        <button class="btn mini shrink" data-setdate="today">今天</button>
+        <button class="btn mini shrink" data-setdate="yesterday">昨天</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>提交人</label>
+      <div class="seg wide" id="f-by">
+        <button data-by="a" class="on">我</button>
+        <button data-by="b">老板娘</button>
+      </div>
+    </div>
+
+    <div class="grid3">
+      <div class="field">
+        <label>款号 / 工序</label>
+        <input type="text" id="f-item" list="item-list" placeholder="如 2/50、10斤全" autocomplete="off">
+        <datalist id="item-list"></datalist>
+      </div>
+      <div class="field">
+        <label>件数</label>
+        <input type="text" id="f-qty" inputmode="decimal" placeholder="0" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>单价（元）</label>
+        <input type="text" id="f-price" inputmode="decimal" placeholder="0.00" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="field">
+      <label>备注（可选）</label>
+      <input type="text" id="f-note" placeholder="如 补8日、返工" autocomplete="off">
+    </div>
+
+    <div class="amtbar">
+      <span>本条金额</span>
+      <b id="f-amt">0.00</b>
+    </div>
+
+    <div class="msg" id="form-msg"></div>
+    <button class="btn primary block" id="btn-add">保存记录</button>
+  </div>
+
+  <div class="card">
+    <h3><span id="day-title">今日明细</span> <span class="sub" id="day-sub"></span></h3>
+    <div id="day-list" class="list"></div>
+    <div class="sumline"><span>双方合计</span><b id="day-total">0.00 元</b></div>
+  </div>
+</section>
+
+<!-- ============ 核对 ============ -->
+<section id="view-check">
+  <div class="card no-print">
+    <div class="inline">
+      <input type="month" id="ck-month">
+      <button class="btn mini shrink" id="ck-this">本月</button>
+    </div>
+    <div class="row-btns">
+      <button class="btn mini" id="ck-prev">上月</button>
+      <button class="btn mini" id="ck-next">下月</button>
+      <span class="spacer" style="flex:1"></span>
+    </div>
+  </div>
+  <div id="ck-body"></div>
+</section>
+
+<!-- ============ 月报 ============ -->
+<section id="view-report">
+  <div class="card no-print">
+    <div class="inline">
+      <input type="month" id="rp-month">
+      <button class="btn mini shrink" id="rp-this">本月</button>
+    </div>
+    <div class="row-btns">
+      <button class="btn mini" id="rp-csv">导出 CSV</button>
+      <button class="btn mini" id="rp-print">打印 / 存 PDF</button>
+    </div>
+  </div>
+  <div id="rp-body"></div>
+</section>
+
+<!-- ============ 数据 ============ -->
+<section id="view-data">
+  <div class="card">
+    <h3>备份与恢复 <span class="sub">数据只存在这台设备上，请定期导出</span></h3>
+    <div class="row-btns">
+      <button class="btn primary" id="d-exp-json">导出备份（JSON）</button>
+      <button class="btn" id="d-exp-csv">导出全部明细（CSV）</button>
+    </div>
+    <div class="row-btns">
+      <label class="btn" style="display:inline-block">导入备份 / 合并对方数据
+        <input type="file" id="d-imp" accept=".json,application/json" style="display:none">
+      </label>
+    </div>
+    <div class="msg" id="data-msg"></div>
+    <p style="font-size:12px;color:var(--muted);margin:12px 0 0;line-height:1.7">
+      两人各自在自己手机/电脑上记，把对方的 JSON 导进来就能合并核对：同一条记录按更新时间取新，各自新增的都保留。
+    </p>
+  </div>
+
+  <div class="card">
+    <h3>设置</h3>
+    <div class="grid2">
+      <div class="field"><label>我的称呼</label><input type="text" id="s-name-a"></div>
+      <div class="field"><label>对方称呼</label><input type="text" id="s-name-b"></div>
+    </div>
+    <div class="field">
+      <label>月报结算口径</label>
+      <select id="s-mode">
+        <option value="check">双方核对同一份账（重复款号只算一次，差异需确认）</option>
+        <option value="sum">双方各自计件（合计 = 我 + 老板娘）</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>新密码（留空表示不改；保存时会让你验证一次当前密码）</label>
+      <input type="password" id="s-pw-new" placeholder="至少 4 位">
+    </div>
+    <div class="row-btns"><button class="btn primary" id="s-save">保存设置</button></div>
+    <div class="msg" id="set-msg"></div>
+  </div>
+
+  <div class="card">
+    <h3>危险操作</h3>
+    <div class="row-btns">
+      <button class="btn mini" id="d-demo">载入演示数据</button>
+      <button class="btn mini" id="d-clear" style="color:var(--bad);border-color:#f3c9c5">清空全部数据</button>
+    </div>
+  </div>
+
+  <footer class="note">
+    记件账本 · 单文件离线版 · 不联网、不上传任何数据<br>
+    建议每周导出一次 JSON 备份，换手机前务必先导出
+  </footer>
+</section>
+
+</div>
+
+<!-- 编辑弹窗 -->
+<dialog id="dlg">
+  <div class="dlg-body">
+    <h3 id="dlg-title">修改记录</h3>
+    <div class="grid2">
+      <div class="field"><label>日期</label><input type="date" id="e-date"></div>
+      <div class="field"><label>提交人</label>
+        <div class="seg wide" id="e-by">
+          <button data-by="a">我</button><button data-by="b">老板娘</button>
+        </div>
+      </div>
+    </div>
+    <div class="field"><label>款号 / 工序</label><input type="text" id="e-item"></div>
+    <div class="grid2">
+      <div class="field"><label>件数</label><input type="text" id="e-qty" inputmode="decimal"></div>
+      <div class="field"><label>单价（元）</label><input type="text" id="e-price" inputmode="decimal"></div>
+    </div>
+    <div class="field"><label>备注</label><input type="text" id="e-note"></div>
+    <div class="row-btns">
+      <button class="btn primary" id="e-save">保存</button>
+      <button class="btn" id="e-del" style="color:var(--bad)">删除</button>
+      <button class="btn ghost" id="e-cancel">取消</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+
+/* ==================== 加密与状态 ==================== */
+const KEY = "jijian-ledger-v2";
+const LEGACY_KEY = "jijian-ledger-v1";
+const SESS = "jijian-ledger-sess";
+const DEFAULT_STATE = {
+  version: 2,
+  names: { a: "我", b: "老板娘" },
+  me: "a",
+  mode: "check",      // check = 核对同一份账；sum = 双方各自计件
+  entries: [],        // {id,date,item,qty,price(分),note,by,ts,upd,fix?}
+  checks: {},         // { 'YYYY-MM-DD': {by, at, hash} }
+  lastExport: 0,
+  pw: { a: "", b: "" } // 身份密码的派生校验值（不存明文）
+};
+
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+let S = null;          // 解锁后才存在
+let SALT = null;       // 库盐（base64）
+let masterKey = null;  // AES-GCM 密钥
+let writeChain = Promise.resolve();
+
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+function bufToB64(buf) {
+  const b = new Uint8Array(buf); let s = "";
+  for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+  return btoa(s);
+}
+function b64ToBuf(b64) {
+  const s = atob(b64); const u = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+  return u.buffer;
+}
+function catBuf(a, b) {
+  const out = new Uint8Array(a.length + b.length);
+  out.set(a, 0); out.set(b, a.length);
+  return out;
+}
+function newSalt() { return bufToB64(crypto.getRandomValues(new Uint8Array(16))); }
+
+async function deriveMaster(pw, saltB64) {
+  const base = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt: b64ToBuf(saltB64), iterations: 150000, hash: "SHA-256" },
+    base, { name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
+}
+async function deriveCheck(pw, saltB64, tag) {
+  const base = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({
+    name: "PBKDF2",
+    salt: catBuf(new Uint8Array(b64ToBuf(saltB64)), enc.encode("|" + tag)),
+    iterations: 150000, hash: "SHA-256"
+  }, base, 256);
+  return bufToB64(bits);
+}
+async function sha256(str) {
+  return bufToB64(await crypto.subtle.digest("SHA-256", enc.encode(str)));
+}
+
+async function encryptState() {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, masterKey, enc.encode(JSON.stringify(S)));
+  return JSON.stringify({ v: 2, salt: SALT, iv: bufToB64(iv), ct: bufToB64(ct) });
+}
+async function decryptWith(blob, pw) {
+  const o = JSON.parse(blob);
+  if (!o || o.v !== 2 || !o.salt || !o.iv || !o.ct) throw new Error("bad-blob");
+  const key = await deriveMaster(pw, o.salt);
+  const pt = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: new Uint8Array(b64ToBuf(o.iv)) }, key, b64ToBuf(o.ct));
+  const s = Object.assign(clone(DEFAULT_STATE), JSON.parse(dec.decode(pt)));
+  if (!Array.isArray(s.entries)) s.entries = [];
+  if (!s.checks || typeof s.checks !== "object") s.checks = {};
+  if (!s.pw) s.pw = { a: "", b: "" };
+  return { state: s, key, salt: o.salt };
+}
+
+function saveState() {
+  writeChain = writeChain.then(async () => {
+    if (!masterKey) return;
+    try {
+      localStorage.setItem(KEY, await encryptState());
+    } catch (e) {
+      console.error(e);
+      alert("保存失败：浏览器存储不可用或空间不足，请立即导出备份。");
+    }
+  });
+  return writeChain;
+}
+
+async function rememberSession() {
+  try {
+    const raw = await crypto.subtle.exportKey("raw", masterKey);
+    sessionStorage.setItem(SESS, JSON.stringify({ k: bufToB64(raw), salt: SALT, me: S.me }));
+  } catch (e) { /* 无痕模式等，忽略 */ }
+}
+async function restoreSession() {
+  try {
+    const raw = sessionStorage.getItem(SESS);
+    if (!raw) return false;
+    const o = JSON.parse(raw);
+    const blob = localStorage.getItem(KEY);
+    if (!blob || o.salt !== JSON.parse(blob).salt) return false;
+    masterKey = await crypto.subtle.importKey("raw", b64ToBuf(o.k), { name: "AES-GCM" }, true, ["encrypt", "decrypt"]);
+    const pt = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: new Uint8Array(b64ToBuf(JSON.parse(blob).iv)) },
+      masterKey, b64ToBuf(JSON.parse(blob).ct));
+    S = Object.assign(clone(DEFAULT_STATE), JSON.parse(dec.decode(pt)));
+    SALT = o.salt;
+    if (o.me === "a" || o.me === "b") S.me = o.me;
+    return true;
+  } catch (e) {
+    sessionStorage.removeItem(SESS);
+    return false;
+  }
+}
+
+const hasSubtle = () => !!(window.crypto && window.crypto.subtle && window.crypto.subtle.deriveKey);
+
+/* ==================== 工具 ==================== */
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+const pad = (n) => String(n).padStart(2, "0");
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+function todayStr(d) {
+  d = d || new Date();
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+}
+function shiftDay(str, n) {
+  const d = new Date(str + "T00:00:00");
+  d.setDate(d.getDate() + n);
+  return todayStr(d);
+}
+function shiftMonth(str, n) {
+  const [y, m] = str.split("-").map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1);
+}
+function fmtDate(str) {
+  const p = str.split("-");
+  return (+p[1]) + "月" + (+p[2]) + "日";
+}
+const WEEK = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+function weekday(str) { return WEEK[new Date(str + "T00:00:00").getDay()]; }
+function curMonth() { return todayStr().slice(0, 7); }
+
+// 金额一律用「分」为整数单位，避免浮点误差
+function toCents(v) {
+  const n = parseFloat(String(v).replace(/[，,\s]/g, ""));
+  if (!isFinite(n)) return null;
+  return Math.round(n * 100);
+}
+function toQty(v) {
+  const n = parseFloat(String(v).replace(/[，,\s]/g, ""));
+  if (!isFinite(n)) return null;
+  return Math.round(n * 1000) / 1000;
+}
+function fmtMoney(cents) {
+  const v = (cents || 0) / 100;
+  return v.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function fmtPrice(cents) { return (cents / 100).toFixed(2); }
+function fmtQty(q) {
+  return Number(q).toLocaleString("zh-CN", { maximumFractionDigits: 3 });
+}
+function amtOf(e) { return Math.round(e.qty * e.price); }
+function nameOf(by) { return S.names[by] || by; }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+/* ==================== 数据操作 ==================== */
+function entriesOfDate(date) {
+  return S.entries.filter((e) => e.date === date).sort((x, y) => x.ts - y.ts);
+}
+function entriesOfSide(date, by) {
+  return S.entries.filter((e) => e.date === date && e.by === by).sort((x, y) => x.ts - y.ts);
+}
+function lastPriceOf(item) {
+  const list = S.entries.filter((e) => e.item === item).sort((x, y) => y.ts - x.ts);
+  return list.length ? list[0].price : null;
+}
+function addEntry(o) {
+  S.entries.push({
+    id: uid(), date: o.date, item: o.item, qty: o.qty, price: o.price,
+    note: o.note || "", by: o.by, ts: Date.now(), upd: Date.now()
+  });
+  delete S.checks[o.date];   // 有改动就要重新核对
+  saveState();
+}
+function updateEntry(id, patch) {
+  const e = S.entries.find((x) => x.id === id);
+  if (!e) return;
+  Object.assign(e, patch, { upd: Date.now() });
+  delete S.checks[e.date];
+  saveState();
+}
+function removeEntry(id) {
+  const e = S.entries.find((x) => x.id === id);
+  if (!e) return;
+  S.entries = S.entries.filter((x) => x.id !== id);
+  delete S.checks[e.date];
+  saveState();
+}
+
+/* ---- 按「款号」配对两方的条目 ---- */
+function matchDay(date) {
+  const A = entriesOfSide(date, "a");
+  const B = entriesOfSide(date, "b");
+  const items = [];
+  const seen = new Set();
+  A.concat(B).forEach((e) => {
+    if (!seen.has(e.item)) { seen.add(e.item); items.push(e.item); }
+  });
+  const rows = [];
+  items.forEach((item) => {
+    const as = A.filter((e) => e.item === item);
+    const bs = B.filter((e) => e.item === item);
+    const n = Math.max(as.length, bs.length);
+    for (let i = 0; i < n; i++) rows.push({ item, a: as[i] || null, b: bs[i] || null });
+  });
+  return rows;
+}
+
+function rowStatus(r) {
+  if (r.a && r.b) {
+    const sameQ = r.a.qty === r.b.qty;
+    const sameP = r.a.price === r.b.price;
+    if (sameQ && sameP) return "same";
+    if (!sameQ && !sameP) return "both";
+    return sameQ ? "price" : "qty";
+  }
+  return r.a ? "onlyA" : "onlyB";
+}
+const STATUS_TEXT = {
+  same: "一致", qty: "件数不同", price: "单价不同", both: "件数单价都不同",
+  onlyA: "仅我方", onlyB: "仅对方"
+};
+
+/* ---- 一天的小计 ---- */
+function dayTotals(date) {
+  const A = entriesOfSide(date, "a");
+  const B = entriesOfSide(date, "b");
+  const sumA = A.reduce((s, e) => s + amtOf(e), 0);
+  const sumB = B.reduce((s, e) => s + amtOf(e), 0);
+  const qtyA = A.reduce((s, e) => s + e.qty, 0);
+  const qtyB = B.reduce((s, e) => s + e.qty, 0);
+  return { sumA, sumB, qtyA, qtyB, nA: A.length, nB: B.length };
+}
+function dayStatus(date) {
+  const t = dayTotals(date);
+  const rows = matchDay(date);
+  const diffs = rows.filter((r) => {
+    const st = rowStatus(r);
+    return st === "qty" || st === "price" || st === "both";
+  }).length;
+  const only = rows.filter((r) => {
+    const st = rowStatus(r);
+    return st === "onlyA" || st === "onlyB";
+  }).length;
+  const confirmed = !!S.checks[date];
+  if (!t.nA && !t.nB) return { code: "empty", diffs, only, confirmed };
+  if (!t.nA || !t.nB) return { code: "one", diffs, only, confirmed };
+  if (diffs) return { code: "diff", diffs, only, confirmed };
+  return { code: confirmed ? "done" : "ready", diffs, only, confirmed };
+}
+const DAY_STATUS_UI = {
+  empty: ["无记录", "mut"],
+  one: ["单方录入", "warn"],
+  diff: ["有差异", "bad"],
+  ready: ["一致待确认", "warn"],
+  done: ["已核对", "ok"]
+};
+
+/* ---- 月报计算 ---- */
+function computeMonth(month) {
+  const days = Array.from(new Set(
+    S.entries.filter((e) => e.date.startsWith(month)).map((e) => e.date)
+  )).sort();
+
+  const detail = [];   // 计入合计的明细
+  const diffs = [];    // 差异清单
+
+  days.forEach((d) => {
+    const rows = matchDay(d);
+    rows.forEach((r) => {
+      const st = rowStatus(r);
+      if (st === "qty" || st === "price" || st === "both") {
+        diffs.push({ date: d, item: r.item, st, a: r.a, b: r.b });
+      }
+    });
+
+    if (S.mode === "sum") {
+      entriesOfDate(d).forEach((e) => {
+        detail.push({
+          date: d, item: e.item, qty: e.qty, price: e.price, amount: amtOf(e),
+          src: nameOf(e.by), by: e.by, flag: false
+        });
+      });
+    } else {
+      rows.forEach((r) => {
+        const st = rowStatus(r);
+        let pick, src, flag = false;
+        if (st === "same") { pick = r.a; src = "双方一致"; }
+        else if (st === "onlyA") { pick = r.a; src = "仅" + nameOf("a"); flag = true; }
+        else if (st === "onlyB") { pick = r.b; src = "仅" + nameOf("b"); flag = true; }
+        else { pick = r.a; src = "差异·按" + nameOf("a"); flag = true; }
+        detail.push({
+          date: d, item: r.item, qty: pick.qty, price: pick.price,
+          amount: Math.round(pick.qty * pick.price), src, by: pick.by, flag
+        });
+      });
+    }
+  });
+
+  // 按款号汇总
+  const byItemMap = new Map();
+  detail.forEach((r) => {
+    let o = byItemMap.get(r.item);
+    if (!o) { o = { item: r.item, qty: 0, amount: 0, prices: new Set(), days: new Set() }; byItemMap.set(r.item, o); }
+    o.qty += r.qty;
+    o.amount += r.amount;
+    o.prices.add(r.price);
+    o.days.add(r.date);
+  });
+  const byItem = Array.from(byItemMap.values())
+    .map((o) => ({ item: o.item, qty: o.qty, amount: o.amount, prices: Array.from(o.prices).sort((x, y) => x - y), days: o.days.size }))
+    .sort((x, y) => y.amount - x.amount);
+
+  // 按日汇总
+  const byDay = days.map((d) => {
+    const rows = detail.filter((r) => r.date === d);
+    const t = dayTotals(d);
+    return {
+      date: d,
+      qty: rows.reduce((s, r) => s + r.qty, 0),
+      amount: rows.reduce((s, r) => s + r.amount, 0),
+      sumA: t.sumA, sumB: t.sumB,
+      status: dayStatus(d)
+    };
+  });
+
+  const totalAmount = detail.reduce((s, r) => s + r.amount, 0);
+  const totalQty = detail.reduce((s, r) => s + r.qty, 0);
+
+  return {
+    month, days, detail, diffs, byItem, byDay, totalAmount, totalQty,
+    diffCount: diffs.length,
+    pendingCount: detail.filter((r) => r.flag).length,
+    unconfirmedDays: byDay.filter((d) => !d.status.confirmed).length
+  };
+}
+
+/* ==================== 视图切换 ==================== */
+let curView = "entry";
+function showView(v) {
+  curView = v;
+  $$("nav button").forEach((b) => b.classList.toggle("on", b.dataset.view === v));
+  $$("section").forEach((s) => s.classList.toggle("on", s.id === "view-" + v));
+  if (v === "entry") renderEntry();
+  if (v === "check") renderCheck();
+  if (v === "report") renderReport();
+  if (v === "data") renderData();
+  window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
+}
+
+/* ==================== 录入 ==================== */
+let entryBy = "a";
+
+function setFormMsg(text, kind) {
+  const el = $("#form-msg");
+  if (!text) { el.className = "msg"; el.textContent = ""; return; }
+  el.className = "msg show " + (kind || "good");
+  el.textContent = text;
+}
+function updateAmtPreview() {
+  const q = toQty($("#f-qty").value);
+  const p = toCents($("#f-price").value);
+  const c = (q != null && p != null) ? Math.round(q * p) : 0;
+  $("#f-amt").textContent = fmtMoney(c);
+}
+function renderEntry() {
+  if (!$("#f-date").value) $("#f-date").value = todayStr();
+  const date = $("#f-date").value || todayStr();
+
+  // 身份按钮
+  $$("#f-by button").forEach((b) => b.classList.toggle("on", b.dataset.by === entryBy));
+  $("#who-now").textContent = nameOf(S.me);
+  $("#f-by button[data-by='a']").textContent = S.names.a;
+  $("#f-by button[data-by='b']").textContent = S.names.b;
+
+  // 款号建议
+  const items = Array.from(new Set(S.entries.map((e) => e.item))).sort();
+  $("#item-list").innerHTML = items.map((i) => '<option value="' + esc(i) + '">').join("");
+
+  // 当日明细
+  const list = entriesOfDate(date);
+  $("#day-title").textContent = fmtDate(date) + " 明细";
+  $("#day-sub").textContent = weekday(date);
+
+  if (!list.length) {
+    $("#day-list").innerHTML = '<div class="empty">这一天还没有记录</div>';
+  } else {
+    $("#day-list").innerHTML = list.map((e) => {
+      const mine = e.by === S.me;
+      return '<div class="li">' +
+        '<div class="m">' +
+          '<div class="t1">' + esc(e.item) +
+            '<span class="tag ' + (e.by === "a" ? "a" : "b") + '">' + esc(nameOf(e.by)) + '</span>' +
+            (mine ? '' : '<span class="tag mut">只读</span>') +
+            (e.note ? '<span class="tag mut">' + esc(e.note) + '</span>' : '') +
+          '</div>' +
+          '<div class="t2">' + fmtQty(e.qty) + ' × ' + fmtPrice(e.price) + ' = ' + fmtMoney(amtOf(e)) + '</div>' +
+        '</div>' +
+        '<div class="act">' + (mine ? '<button class="btn mini" data-edit="' + e.id + '">改</button>' : '') + '</div>' +
+      '</div>';
+    }).join("");
+  }
+
+  const t = dayTotals(date);
+  $("#day-total").textContent = fmtMoney(t.sumA + t.sumB) + " 元";
+}
+
+function submitEntry() {
+  const date = $("#f-date").value || todayStr();
+  const item = $("#f-item").value.trim();
+  const qty = toQty($("#f-qty").value);
+  const price = toCents($("#f-price").value);
+
+  if (!item) { setFormMsg("请填写款号或工序", "err"); $("#f-item").focus(); return; }
+  if (qty == null || qty <= 0) { setFormMsg("件数要填一个大于 0 的数字", "err"); $("#f-qty").focus(); return; }
+  if (price == null || price < 0) { setFormMsg("单价要填数字（可以是 0）", "err"); $("#f-price").focus(); return; }
+
+  addEntry({ date, item, qty, price, note: $("#f-note").value.trim(), by: entryBy });
+
+  // 重复单价提醒
+  const prev = lastPriceOf(item);
+  let tip = "已保存：" + item + " " + fmtQty(qty) + " × " + fmtPrice(price) + " = " + fmtMoney(Math.round(qty * price)) + " 元";
+  if (prev != null && prev !== price) {
+    tip += "（注意：这个款号上次单价是 " + fmtPrice(prev) + " 元）";
+  }
+  setFormMsg(tip, "good");
+
+  $("#f-qty").value = "";
+  $("#f-note").value = "";
+  $("#f-qty").focus();
+  renderEntry();
+}
+
+/* ==================== 核对 ==================== */
+function renderCheck() {
+  const month = $("#ck-month").value || curMonth();
+  const days = Array.from(new Set(
+    S.entries.filter((e) => e.date.startsWith(month)).map((e) => e.date)
+  )).sort();
+
+  if (!days.length) {
+    $("#ck-body").innerHTML = '<div class="card"><div class="empty">' + esc(month) + ' 还没有任何记录<br><br>先去「录入」页记几笔吧</div></div>';
+    return;
+  }
+
+  let html = "";
+  days.forEach((d) => {
+    const rows = matchDay(d);
+    const t = dayTotals(d);
+    const st = dayStatus(d);
+    const ui = DAY_STATUS_UI[st.code];
+    const tags = ['<span class="tag ' + ui[1] + '">' + ui[0] + '</span>'];
+    if (st.diffs) tags.push('<span class="tag bad">' + st.diffs + ' 处差异</span>');
+    if (st.only) tags.push('<span class="tag warn">' + st.only + ' 项单方</span>');
+
+    html += '<div class="daycard" data-d="' + d + '">' +
+      '<div class="dayhead">' +
+        '<span class="d">' + fmtDate(d) + '</span>' +
+        '<span class="w">' + weekday(d) + '</span>' +
+        tags.join("") +
+        '<span class="spacer"></span>' +
+        '<button class="btn mini ' + (st.confirmed ? "ok" : "") + '" data-toggle-day="' + d + '">' +
+          (st.confirmed ? "已核对 ✓ 撤销" : "确认本日") +
+        '</button>' +
+      '</div><div class="dbody">' +
+      '<div class="dh-row"><div>款号 / 工序</div><div>' + esc(nameOf("a")) + '</div><div>' + esc(nameOf("b")) + '</div></div>';
+
+    rows.forEach((r, i) => {
+      const s = rowStatus(r);
+      const isDiff = s === "qty" || s === "price" || s === "both";
+      const cellA = r.a
+        ? fmtQty(r.a.qty) + ' × ' + fmtPrice(r.a.price) + '<small>' + fmtMoney(amtOf(r.a)) + '</small>'
+        : '<span class="side no">—</span>';
+      const cellB = r.b
+        ? fmtQty(r.b.qty) + ' × ' + fmtPrice(r.b.price) + '<small>' + fmtMoney(amtOf(r.b)) + '</small>'
+        : '<span class="side no">—</span>';
+
+      html += '<div class="dr' + (isDiff ? " badrow" : "") + '">' +
+        '<div class="item">' + esc(r.item) +
+          (isDiff ? ' <span class="tag bad">' + STATUS_TEXT[s] + '</span>' : '') + '</div>' +
+        '<div class="side' + (isDiff && r.a && r.b && r.a.qty !== r.b.qty ? " diffv" : "") + '">' +
+          (r.a ? fmtQty(r.a.qty) + ' × ' + fmtPrice(r.a.price) + '<small>' + fmtMoney(amtOf(r.a)) + '</small>' : '<span class="no">—</span>') +
+        '</div>' +
+        '<div class="side' + (isDiff && r.a && r.b && r.b.qty !== r.a.qty ? " diffv" : "") + '">' +
+          (r.b ? fmtQty(r.b.qty) + ' × ' + fmtPrice(r.b.price) + '<small>' + fmtMoney(amtOf(r.b)) + '</small>' : '<span class="no">—</span>') +
+        '</div>' +
+        '<div class="acts">' +
+          (r.a && r.a.by === S.me ? '<button class="btn mini" data-edit="' + r.a.id + '">改我方</button>' : '') +
+          (r.b && r.b.by === S.me ? '<button class="btn mini" data-edit="' + r.b.id + '">改我方</button>' : '') +
+          (isDiff && r.a && r.b ? '<button class="btn mini" data-adopt="' + d + '|' + i + '|a">采用' + esc(nameOf("a")) + '值</button>' +
+                                  '<button class="btn mini" data-adopt="' + d + '|' + i + '|b">采用' + esc(nameOf("b")) + '值</button>' : '') +
+        '</div>' +
+      '</div>';
+    });
+
+    html += '<div class="dfoot">' +
+      '<div class="s">' + esc(nameOf("a")) + ' <b>' + fmtQty(t.qtyA) + '</b> 件 · <b>' + fmtMoney(t.sumA) + '</b> 元</div>' +
+      '<div class="s">' + esc(nameOf("b")) + ' <b>' + fmtQty(t.qtyB) + '</b> 件 · <b>' + fmtMoney(t.sumB) + '</b> 元</div>' +
+      '<div class="s">合计 <b>' + fmtMoney(t.sumA + t.sumB) + '</b> 元</div>' +
+    '</div></div></div>';
+  });
+
+  $("#ck-body").innerHTML = html;
+
+  // 校验已核对日期有没有被改动过
+  Object.keys(S.checks).filter((d) => d.startsWith(month)).forEach(async (d) => {
+    const rec = S.checks[d];
+    if (!rec || !rec.hash) return;
+    const card = document.querySelector('.daycard[data-d="' + d + '"]');
+    if (!card) return;
+    const h = await dayDigest(d);
+    if (!card.isConnected) return;
+    if (h !== rec.hash) {
+      card.classList.add("tamper");
+      const head = card.querySelector(".dayhead");
+      const sp = head.querySelector(".spacer");
+      const tag = document.createElement("span");
+      tag.className = "tag bad";
+      tag.textContent = "⚠ 核对后被改动";
+      head.insertBefore(tag, sp);
+    }
+  });
+}
+
+/* 当天记录的指纹：用于发现"核对完之后又被改过" */
+async function dayDigest(date) {
+  const rows = entriesOfDate(date)
+    .map((e) => [e.id, e.date, e.item, e.qty, e.price, e.by].join("|"))
+    .sort();
+  return sha256(rows.join(";"));
+}
+
+/* 让对方密码来授权 */
+async function askPassword(by, why) {
+  const pw = prompt("「" + nameOf(by) + "」的记录要改动，需要她的密码确认（" + why + "）：");
+  if (pw == null) return false;
+  if (!pw) { alert("没有输入密码"); return false; }
+  const h = await deriveCheck(pw, SALT, "pw:" + by);
+  if (h !== S.pw[by]) { alert("密码不对，取消操作"); return false; }
+  return true;
+}
+
+/* 切换身份时的登录校验 */
+async function verifyLogin(by) {
+  const pw = prompt("切换到「" + nameOf(by) + "」需要输入她的身份密码：");
+  if (pw == null) return false;
+  if (!pw) { alert("没有输入密码"); return false; }
+  const h = await deriveCheck(pw, SALT, "pw:" + by);
+  if (h !== S.pw[by]) { alert("密码不对"); return false; }
+  return true;
+}
+
+/* 采用某方值：把另一方的记录改成一样的（改对方的必须知道对方密码） */
+async function adoptValue(date, idx, side) {
+  const rows = matchDay(date);
+  const r = rows[idx];
+  if (!r || !r.a || !r.b) return;
+  const src = side === "a" ? r.a : r.b;
+  const dst = side === "a" ? r.b : r.a;
+  const before = { qty: dst.qty, price: dst.price };
+  if (before.qty === src.qty && before.price === src.price) return;
+
+  if (dst.by !== S.me) {
+    const ok = await askPassword(dst.by, "把这条订正为 " + fmtQty(src.qty) + " × " + fmtPrice(src.price));
+    if (!ok) return;
+  }
+
+  dst.qty = src.qty;
+  dst.price = src.price;
+  dst.upd = Date.now();
+  dst.fix = { by: S.me, at: Date.now(), from: before };
+  delete S.checks[date];
+  await saveState();
+  renderCheck();
+}
+
+async function toggleDayCheck(date) {
+  if (S.checks[date]) {
+    delete S.checks[date];
+    await saveState(); renderCheck(); return;
+  }
+  const st = dayStatus(date);
+  if (st.code === "one") {
+    if (!confirm("这一天只有一方录入，确认核对完成吗？")) return;
+  } else if (st.code === "diff") {
+    if (!confirm("这一天还有 " + st.diffs + " 处差异没处理，仍然标记为已核对吗？")) return;
+  }
+  S.checks[date] = { by: S.me, at: Date.now(), hash: await dayDigest(date) };
+  await saveState();
+  renderCheck();
+}
+
+/* ==================== 月报 ==================== */
+function renderReport() {
+  const month = $("#rp-month").value || curMonth();
+  const M = computeMonth(month);
+  const [y, m] = month.split("-");
+
+  if (!M.detail.length) {
+    $("#rp-body").innerHTML = '<div class="card"><div class="empty">' + y + " 年 " + (+m) + ' 月还没有记录</div></div>';
+    return;
+  }
+
+  let html = "";
+  html += '<div class="print-title">' + y + " 年 " + (+m) + " 月 记件账目报告</div>";
+  html += '<div class="kpis">' +
+    kpi("本月件数", fmtQty(M.totalQty), "件", "") +
+    kpi("本月金额", fmtMoney(M.totalAmount), "元", "hi") +
+    kpi("出勤天数", M.days.length, "天", "") +
+    kpi("款号数", M.byItem.length, "个", "") +
+  "</div>";
+
+  if (M.diffCount) {
+    html += '<div class="alert">⚠ 有 <b>' + M.diffCount + '</b> 处两方数据不一致，月报中差异项暂按「' +
+      esc(nameOf("a")) + '」的数值计算。请到「核对」页处理后再出报告。</div>';
+  } else if (M.pendingCount) {
+    html += '<div class="alert warn">有 <b>' + M.pendingCount + '</b> 项只有一方录入（已计入合计），请确认是否漏记。</div>';
+  }
+
+  // 按款号汇总
+  html += '<div class="card"><h3>按款号 / 工序汇总</h3><div class="tblwrap"><table>' +
+    '<thead><tr><th>款号 / 工序</th><th>件数</th><th>单价</th><th>金额</th><th>占比</th></tr></thead><tbody>';
+  M.byItem.forEach((o) => {
+    const priceTxt = o.prices.length === 1 ? fmtPrice(o.prices[0]) : "多个";
+    const pct = M.totalAmount ? (o.amount / M.totalAmount * 100) : 0;
+    html += '<tr><td>' + esc(o.item) + '</td><td>' + fmtQty(o.qty) + '</td><td>' + priceTxt +
+      '</td><td>' + fmtMoney(o.amount) + '</td><td>' + pct.toFixed(1) + '%</td></tr>';
+  });
+  html += '</tbody><tfoot><tr><td>合计</td><td>' + fmtQty(M.totalQty) + '</td><td></td><td>' +
+    fmtMoney(M.totalAmount) + '</td><td>100%</td></tr></tfoot></table></div></div>';
+
+  // 按日汇总
+  html += '<div class="card"><h3>按日汇总</h3><div class="tblwrap"><table>' +
+    '<thead><tr><th>日期</th><th>件数</th><th>' + esc(nameOf("a")) + '</th><th>' + esc(nameOf("b")) +
+    '</th><th>金额</th><th>核对</th></tr></thead><tbody>';
+  M.byDay.forEach((d) => {
+    const ui = DAY_STATUS_UI[d.status.code];
+    html += '<tr><td>' + fmtDate(d.date) + ' ' + weekday(d.date) + '</td><td>' + fmtQty(d.qty) +
+      '</td><td>' + fmtMoney(d.sumA) + '</td><td>' + fmtMoney(d.sumB) + '</td><td><b>' +
+      fmtMoney(d.amount) + '</b></td><td><span class="tag ' + ui[1] + '">' + ui[0] + '</span></td></tr>';
+  });
+  html += '</tbody><tfoot><tr><td>合计</td><td>' + fmtQty(M.totalQty) + '</td><td></td><td></td><td>' +
+    fmtMoney(M.totalAmount) + '</td><td></td></tr></tfoot></table></div></div>';
+
+  // 差异清单
+  if (M.diffs.length) {
+    html += '<div class="card"><h3>差异清单 <span class="sub">两方数值不同，需确认</span></h3><div class="tblwrap"><table>' +
+      '<thead><tr><th>日期</th><th>款号</th><th>' + esc(nameOf("a")) + '</th><th>' + esc(nameOf("b")) +
+      '</th><th>差额</th></tr></thead><tbody>';
+    M.diffs.forEach((x) => {
+      const aa = amtOf(x.a), bb = amtOf(x.b);
+      html += '<tr><td>' + fmtDate(x.date) + '</td><td>' + esc(x.item) + '</td>' +
+        '<td>' + fmtQty(x.a.qty) + '×' + fmtPrice(x.a.price) + '</td>' +
+        '<td>' + fmtQty(x.b.qty) + '×' + fmtPrice(x.b.price) + '</td>' +
+        '<td style="color:var(--bad)">' + fmtMoney(aa - bb) + '</td></tr>';
+    });
+    html += '</tbody></table></div></div>';
+  }
+
+  // 全部明细
+  html += '<div class="card"><h3>全部明细 <span class="sub">' + M.detail.length + ' 条</span></h3><div class="tblwrap"><table>' +
+    '<thead><tr><th>日期</th><th>款号</th><th>件数</th><th>单价</th><th>金额</th><th>来源</th></tr></thead><tbody>';
+  M.detail.forEach((r) => {
+    html += '<tr><td>' + fmtDate(r.date) + '</td><td>' + esc(r.item) + '</td><td>' + fmtQty(r.qty) +
+      '</td><td>' + fmtPrice(r.price) + '</td><td>' + fmtMoney(r.amount) + '</td><td style="font-size:12px;color:' +
+      (r.flag ? "var(--warn)" : "var(--muted)") + '">' + esc(r.src) + '</td></tr>';
+  });
+  html += '</tbody><tfoot><tr><td>合计</td><td></td><td>' + fmtQty(M.totalQty) + '</td><td></td><td>' +
+    fmtMoney(M.totalAmount) + '</td><td></td></tr></tfoot></table></div></div>';
+
+  html += '<footer class="note">' + y + " 年 " + (+m) + " 月 · 共 " + M.days.length + " 天 · 生成于 " +
+    todayStr() + "<br>结算口径：" + (S.mode === "sum" ? "双方各自计件相加" : "双方核对同一份账") + "</footer>";
+
+  $("#rp-body").innerHTML = html;
+}
+function kpi(k, v, unit, cls) {
+  return '<div class="kpi ' + (cls || "") + '"><div class="k">' + k + '</div><div class="v">' + v +
+    '<small>' + unit + '</small></div></div>';
+}
+
+/* ==================== 数据 ==================== */
+function renderData() {
+  $("#s-name-a").value = S.names.a;
+  $("#s-name-b").value = S.names.b;
+  $("#s-mode").value = S.mode;
+  $("#who-now").textContent = nameOf(S.me);
+  const el = $("#data-msg");
+  if (S.lastExport) {
+    const days = Math.floor((Date.now() - S.lastExport) / 86400000);
+    if (days >= 7) {
+      el.className = "msg show err";
+      el.textContent = "已 " + days + " 天没备份了，建议现在导出一次 JSON。";
+    } else {
+      el.className = "msg show good";
+      el.textContent = "上次备份：" + days + " 天前（共 " + S.entries.length + " 条记录）";
+    }
+  } else {
+    el.className = "msg show err";
+    el.textContent = "还没有备份过。数据只存在这台设备，请导出一次 JSON 保存到网盘/微信收藏。";
+  }
+}
+
+function download(filename, text, mime) {
+  const blob = new Blob([text], { type: (mime || "text/plain") + ";charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 500);
+}
+function csvCell(v) {
+  const s = String(v == null ? "" : v);
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function toCSV(rows) {
+  return "\uFEFF" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
+}
+
+async function exportJSON() {
+  try {
+    const blob = await encryptState();
+    download("记件账本-加密备份-" + todayStr() + ".json", blob, "application/json");
+    S.lastExport = Date.now();
+    saveState();
+    renderData();
+  } catch (e) {
+    alert("导出失败：" + e.message);
+  }
+}
+function exportAllCSV() {
+  const rows = [["日期", "提交人", "款号/工序", "件数", "单价", "金额", "备注", "录入时间"]];
+  S.entries.slice().sort((a, b) => a.date.localeCompare(b.date) || a.ts - b.ts).forEach((e) => {
+    rows.push([e.date, nameOf(e.by), e.item, e.qty, fmtPrice(e.price), fmtMoney(amtOf(e)),
+      e.note || "", new Date(e.ts).toLocaleString("zh-CN")]);
+  });
+  download("记件账本-全部明细-" + todayStr() + ".csv", toCSV(rows), "text/csv");
+}
+function exportReportCSV() {
+  const month = $("#rp-month").value || curMonth();
+  const M = computeMonth(month);
+  const rows = [];
+  rows.push([month + " 月报"]);
+  rows.push(["总件数", M.totalQty, "总金额", fmtMoney(M.totalAmount), "天数", M.days.length]);
+  rows.push([]);
+  rows.push(["按款号汇总"]);
+  rows.push(["款号/工序", "件数", "单价", "金额"]);
+  M.byItem.forEach((o) => rows.push([o.item, o.qty, o.prices.length === 1 ? fmtPrice(o.prices[0]) : "多个", fmtMoney(o.amount)]));
+  rows.push(["合计", M.totalQty, "", fmtMoney(M.totalAmount)]);
+  rows.push([]);
+  rows.push(["全部明细"]);
+  rows.push(["日期", "款号/工序", "件数", "单价", "金额", "来源"]);
+  M.detail.forEach((r) => rows.push([r.date, r.item, r.qty, fmtPrice(r.price), fmtMoney(r.amount), r.src]));
+  if (M.diffs.length) {
+    rows.push([]);
+    rows.push(["差异清单"]);
+    rows.push(["日期", "款号", nameOf("a") + "件数", nameOf("a") + "单价", nameOf("b") + "件数", nameOf("b") + "单价", "差额"]);
+    M.diffs.forEach((x) => rows.push([x.date, x.item, x.a.qty, fmtPrice(x.a.price), x.b.qty, fmtPrice(x.b.price),
+      fmtMoney(amtOf(x.a) - amtOf(x.b))]));
+  }
+  download("记件账本-月报-" + month + ".csv", toCSV(rows), "text/csv");
+}
+
+async function importBlob(text) {
+  let o = null;
+  try { o = JSON.parse(text); } catch (e) {
+    alert("不是有效的备份文件"); return;
+  }
+  let merged;
+  if (o && o.v === 2 && o.ct) {
+    const pw = prompt("输入这个备份文件的「账本密码」：");
+    if (pw == null) return;
+    try {
+      merged = (await decryptWith(text, pw)).state;
+    } catch (e) {
+      alert("密码不对，或文件已损坏"); return;
+    }
+  } else if (o && Array.isArray(o.entries)) {
+    merged = o;   // 兼容旧版明文备份
+  } else {
+    alert("文件格式不对"); return;
+  }
+
+  const map = new Map(S.entries.map((e) => [e.id, e]));
+  let added = 0, updated = 0;
+  merged.entries.forEach((e) => {
+    if (!e || !e.id || !e.date || !e.item) return;
+    const cur = map.get(e.id);
+    if (!cur) {
+      map.set(e.id, {
+        id: e.id, date: e.date, item: e.item,
+        qty: Number(e.qty) || 0, price: Math.round(Number(e.price) || 0),
+        note: e.note || "", by: e.by === "b" ? "b" : "a",
+        ts: e.ts || Date.now(), upd: e.upd || e.ts || Date.now()
+      });
+      added++;
+    } else if ((e.upd || 0) > (cur.upd || 0)) {
+      Object.assign(cur, {
+        date: e.date, item: e.item, qty: Number(e.qty) || 0,
+        price: Math.round(Number(e.price) || 0), note: e.note || "",
+        by: e.by === "b" ? "b" : "a", upd: e.upd
+      });
+      updated++;
+    }
+  });
+  S.entries = Array.from(map.values());
+  if (merged.checks && typeof merged.checks === "object") {
+    Object.keys(merged.checks).forEach((k) => {
+      if (!S.checks[k]) {
+        S.checks[k] = merged.checks[k];
+      } else if (S.checks[k].hash && merged.checks[k].hash && S.checks[k].hash !== merged.checks[k].hash) {
+        delete S.checks[k];   // 两边指纹不同，本日需重新核对
+      }
+    });
+  }
+  await saveState();
+  const el = $("#data-msg");
+  el.className = "msg show good";
+  el.textContent = "导入完成：新增 " + added + " 条，更新 " + updated + " 条，当前共 " + S.entries.length + " 条。";
+  renderEntry(); renderCheck(); renderReport(); renderData();
+}
+
+/* ==================== 编辑弹窗 ==================== */
+let editingId = null;
+let dlgBy = "a";
+
+function openEdit(id) {
+  const e = S.entries.find((x) => x.id === id);
+  if (!e) return;
+  if (e.by !== S.me) {
+    alert("这是「" + nameOf(e.by) + "」的记录，你只能查看，不能直接改。\n需要订正请到「核对」页，用对方的密码授权。");
+    return;
+  }
+  editingId = id;
+  dlgBy = e.by;
+  $("#dlg-title").textContent = "修改记录";
+  $("#e-date").value = e.date;
+  $("#e-item").value = e.item;
+  $("#e-qty").value = e.qty;
+  $("#e-price").value = (e.price / 100).toFixed(2);
+  $("#e-note").value = e.note || "";
+  $$("#e-by button").forEach((b) => {
+    b.textContent = nameOf(b.dataset.by);
+    b.classList.toggle("on", b.dataset.by === dlgBy);
+  });
+  $("#dlg").showModal();
+}
+function saveEdit() {
+  const qty = toQty($("#e-qty").value);
+  const price = toCents($("#e-price").value);
+  const item = $("#e-item").value.trim();
+  if (!item || qty == null || qty <= 0 || price == null || price < 0) {
+    alert("请检查款号、件数、单价");
+    return;
+  }
+  updateEntry(editingId, {
+    date: $("#e-date").value || todayStr(),
+    item, qty, price, note: $("#e-note").value.trim(), by: dlgBy
+  });
+  $("#dlg").close();
+  if (curView === "check") renderCheck();
+  if (curView === "entry") renderEntry();
+  if (curView === "report") renderReport();
+}
+
+/* ==================== 事件绑定 ==================== */
+function bind() {
+  $$("nav button").forEach((b) => b.addEventListener("click", () => showView(b.dataset.view)));
+
+  // 录入页
+  $("#f-qty").addEventListener("input", updateAmtPreview);
+  $("#f-price").addEventListener("input", updateAmtPreview);
+  $("#btn-add").addEventListener("click", submitEntry);
+  $("#f-date").addEventListener("change", renderEntry);
+
+  // 款号填好后自动带出上次单价
+  $("#f-item").addEventListener("change", () => {
+    const p = lastPriceOf($("#f-item").value.trim());
+    if (p != null && !$("#f-price").value) {
+      $("#f-price").value = (p / 100).toFixed(2);
+      updateAmtPreview();
+    }
+  });
+
+  $$("[data-setdate]").forEach((b) => b.addEventListener("click", () => {
+    $("#f-date").value = b.dataset.setdate === "today" ? todayStr() : shiftDay(todayStr(), -1);
+    renderEntry();
+  }));
+
+  $$("#f-by button").forEach((b) => b.addEventListener("click", async () => {
+    if (b.dataset.by === entryBy) return;
+    if (!(await verifyLogin(b.dataset.by))) {
+      renderEntry();
+      return;
+    }
+    entryBy = b.dataset.by;
+    S.me = entryBy;
+    saveState();
+    rememberSession();
+    renderEntry();
+  }));
+
+  $("#btn-switch").addEventListener("click", async () => {
+    const other = S.me === "a" ? "b" : "a";
+    if (!(await verifyLogin(other))) return;
+    S.me = other;
+    entryBy = S.me;
+    saveState();
+    rememberSession();
+    $("#who-now").textContent = nameOf(S.me);
+    renderEntry();
+    renderData();
+  });
+
+  // 回车提交
+  ["#f-item", "#f-qty", "#f-price", "#f-note"].forEach((sel) => {
+    $(sel).addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); submitEntry(); } });
+  });
+
+  // 核对页
+  $("#ck-this").addEventListener("click", () => { $("#ck-month").value = curMonth(); renderCheck(); });
+  $("#ck-prev").addEventListener("click", () => { $("#ck-month").value = shiftMonth($("#ck-month").value || curMonth(), -1); renderCheck(); });
+  $("#ck-next").addEventListener("click", () => { $("#ck-month").value = shiftMonth($("#ck-month").value || curMonth(), 1); renderCheck(); });
+  $("#ck-month").addEventListener("change", renderCheck);
+
+  // 月报页
+  $("#rp-this").addEventListener("click", () => { $("#rp-month").value = curMonth(); renderReport(); });
+  $("#rp-month").addEventListener("change", renderReport);
+  $("#rp-csv").addEventListener("click", exportReportCSV);
+  $("#rp-print").addEventListener("click", () => window.print());
+
+  // 数据页
+  $("#d-exp-json").addEventListener("click", exportJSON);
+  $("#d-exp-csv").addEventListener("click", exportAllCSV);
+  $("#d-imp").addEventListener("change", (ev) => {
+    const f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    const rd = new FileReader();
+    rd.onload = async () => {
+      try { await importBlob(String(rd.result)); }
+      catch (err) { alert("读取失败：" + err.message); }
+      ev.target.value = "";
+    };
+    rd.readAsText(f, "utf-8");
+  });
+  $("#s-save").addEventListener("click", async () => {
+    const el = $("#set-msg");
+    const newPw = $("#s-pw-new").value;
+    if (newPw) {
+      if (newPw.length < 4) { el.className = "msg show err"; el.textContent = "新密码至少 4 位"; return; }
+      if (!(await verifyLogin(S.me))) return;
+      S.pw[S.me] = await deriveCheck(newPw, SALT, "pw:" + S.me);
+      $("#s-pw-new").value = "";
+    }
+    const a = $("#s-name-a").value.trim() || "我";
+    const b = $("#s-name-b").value.trim() || "老板娘";
+    S.names = { a, b };
+    S.mode = $("#s-mode").value;
+    saveState();
+    el.className = "msg show good";
+    el.textContent = newPw ? "已保存，密码已更新（记得告诉对方）" : "已保存";
+    renderEntry(); renderCheck(); renderReport(); renderData();
+  });
+  $("#d-clear").addEventListener("click", () => {
+    if (!confirm("确定清空全部记录？建议先导出备份。")) return;
+    if (!confirm("再确认一次：清空后无法恢复。")) return;
+    S.entries = []; S.checks = {};
+    saveState();
+    renderEntry(); renderCheck(); renderReport(); renderData();
+  });
+  $("#d-demo").addEventListener("click", loadDemo);
+
+  // 全局委托
+  document.addEventListener("click", (ev) => {
+    const t = ev.target.closest("[data-edit],[data-adopt],[data-toggle-day]");
+    if (!t) return;
+    if (t.dataset.edit) openEdit(t.dataset.edit);
+    else if (t.dataset.adopt) {
+      const p = t.dataset.adopt.split("|");
+      adoptValue(p[0], Number(p[1]), p[2]);
+    } else if (t.dataset.toggleDay) toggleDayCheck(t.dataset.toggleDay);
+  });
+
+  // 弹窗
+  $$("#e-by button").forEach((b) => b.addEventListener("click", () => {
+    dlgBy = b.dataset.by;
+    $$("#e-by button").forEach((x) => x.classList.toggle("on", x.dataset.by === dlgBy));
+  }));
+  $("#e-save").addEventListener("click", saveEdit);
+  $("#e-cancel").addEventListener("click", () => $("#dlg").close());
+  $("#e-del").addEventListener("click", () => {
+    if (!confirm("删除这条记录？")) return;
+    removeEntry(editingId);
+    $("#dlg").close();
+    if (curView === "check") renderCheck();
+    if (curView === "entry") renderEntry();
+    if (curView === "report") renderReport();
+  });
+}
+
+/* ==================== 演示数据 ==================== */
+function loadDemo() {
+  if (S.entries.length && !confirm("演示数据会追加到现有记录后面，继续吗？")) return;
+  const m = curMonth();
+  const day = (n) => m + "-" + pad(n);
+  const d = [
+    ["a", 8, "2/50", 20, 450], ["a", 8, "3号833673", 20, 150], ["a", 8, "021", 10, 120],
+    ["a", 8, "050P6P6", 20, 120], ["a", 9, "开35", 5, 150], ["a", 9, "017", 30, 120],
+    ["a", 10, "4包02", 30, 60], ["a", 10, "10斤全", 20, 150],
+    ["b", 8, "2/50", 20, 450], ["b", 8, "021", 10, 120], ["b", 8, "050P6P6", 20, 120],
+    ["b", 9, "开35", 5, 150], ["b", 9, "017", 30, 120], ["b", 9, "4包02", 30, 60],
+    ["b", 10, "10斤全", 20, 150], ["b", 10, "4包", 40, 60]
+  ];
+  const base = Date.now() - 100000;
+  d.forEach((x, i) => {
+    S.entries.push({
+      id: "demo" + i + "-" + Math.random().toString(36).slice(2, 7),
+      date: day(x[1]), item: x[2], qty: x[3], price: x[4],
+      note: "", by: x[0], ts: base + i, upd: base + i
+    });
+  });
+  // 故意造一处差异
+  const target = S.entries.find((e) => e.by === "b" && e.item === "4包" && e.date === day(10));
+  if (target) target.qty = 30;
+  saveState();
+  renderEntry(); renderCheck(); renderReport(); renderData();
+  alert("演示数据已载入（含 1 处故意造的差异，可在「核对」页看到）。可在「数据」页清空。");
+}
+
+/* ==================== 锁屏 / 启动 ==================== */
+function lockErr(msg) { $("#lock-err").textContent = msg || ""; }
+
+function renderLockSetup() {
+  const legacy = !!localStorage.getItem(LEGACY_KEY);
+  $("#lock-body").innerHTML =
+    '<div class="field"><label>账本密码（两人共用，打开账本时输入）</label>' +
+      '<input type="password" id="l-master" placeholder="至少 4 位"></div>' +
+    '<div class="field"><label>我的身份密码</label><input type="password" id="l-pw-a" placeholder="至少 4 位"></div>' +
+    '<div class="field"><label>老板娘的身份密码</label><input type="password" id="l-pw-b" placeholder="至少 4 位"></div>' +
+    '<button class="btn primary block" id="l-go">' + (legacy ? "创建加密账本（会导入旧数据）" : "创建账本") + '</button>' +
+    '<div class="lockhint">账本密码两人都要知道，否则看不到共同的账；身份密码各自保密，决定"这笔是谁记的"，也能挡住对方替你改数。<br>忘了密码数据就打不开了，请记在纸上。</div>';
+  $("#l-go").addEventListener("click", setupLedger);
+}
+
+async function setupLedger() {
+  const mp = $("#l-master").value, pa = $("#l-pw-a").value, pb = $("#l-pw-b").value;
+  if (mp.length < 4 || pa.length < 4 || pb.length < 4) { lockErr("每个密码至少 4 位"); return; }
+  if (pa === pb) { lockErr("两个人的身份密码不能一样"); return; }
+  lockErr("正在创建…");
+  SALT = newSalt();
+  masterKey = await deriveMaster(mp, SALT);
+  S = clone(DEFAULT_STATE);
+  S.pw = { a: await deriveCheck(pa, SALT, "pw:a"), b: await deriveCheck(pb, SALT, "pw:b") };
+  S.me = "a";
+
+  // 导入旧版明文数据
+  const legacyRaw = localStorage.getItem(LEGACY_KEY);
+  if (legacyRaw) {
+    try {
+      const o = JSON.parse(legacyRaw);
+      if (Array.isArray(o.entries)) S.entries = o.entries;
+      if (o.checks) S.checks = o.checks;
+      if (o.names) S.names = o.names;
+      if (o.mode) S.mode = o.mode;
+    } catch (e) { /* 忽略损坏的旧数据 */ }
+  }
+
+  await saveState();
+  await rememberSession();
+  if (legacyRaw) localStorage.removeItem(LEGACY_KEY);
+  enterApp();
+}
+
+function renderLockUnlock() {
+  $("#lock-body").innerHTML =
+    '<div class="field"><label>账本密码</label>' +
+      '<input type="password" id="l-master" placeholder="输入账本密码" autofocus></div>' +
+    '<button class="btn primary block" id="l-go">解锁</button>' +
+    '<div class="lockhint">数据在本机加密保存。忘记密码无法恢复。</div>';
+  const go = () => doUnlock();
+  $("#l-go").addEventListener("click", go);
+  $("#l-master").addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+}
+
+async function doUnlock() {
+  const pw = $("#l-master").value;
+  const blob = localStorage.getItem(KEY);
+  if (!blob) { lockErr("本机没有账本数据"); return; }
+  lockErr("正在解锁…");
+  try {
+    const d = await decryptWith(blob, pw);
+    S = d.state; masterKey = d.key; SALT = d.salt;
+    await rememberSession();
+    enterApp();
+  } catch (e) {
+    lockErr("密码不对"); $("#l-master").value = "";
+  }
+}
+
+function enterApp() {
+  $("#lock").classList.add("gone");
+  lockErr("");
+  entryBy = S.me;
+  $("#f-date").value = todayStr();
+  $("#ck-month").value = curMonth();
+  $("#rp-month").value = curMonth();
+  $("#who-now").textContent = nameOf(S.me);
+  showView("entry");
+  updateAmtPreview();
+}
+
+(async function init() {
+  if (!hasSubtle()) {
+    $("#lock-body").innerHTML =
+      '<div class="lockerr" style="color:#d92d20">当前浏览器不支持加密（缺少 WebCrypto）。<br>请用 Chrome、Edge、Safari 或系统自带浏览器打开本文件。</div>';
+    return;
+  }
+  bind();
+
+  const blob = localStorage.getItem(KEY);
+  if (!blob) { renderLockSetup(); return; }
+  if (await restoreSession()) { enterApp(); return; }
+  renderLockUnlock();
+})();
+</script>
+</body>
+</html>
