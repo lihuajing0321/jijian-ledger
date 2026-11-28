@@ -347,11 +347,25 @@ input[type=password]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(-
       </select>
     </div>
     <div class="field">
-      <label>新密码（留空表示不改；保存时会让你验证一次当前密码）</label>
+      <label>我的身份密码（留空表示不改；保存时会让你验证一次当前密码）</label>
       <input type="password" id="s-pw-new" placeholder="至少 4 位">
     </div>
     <div id="pw-status" style="font-size:13px;color:var(--muted);line-height:1.8;margin:4px 0 10px"></div>
     <div class="row-btns"><button class="btn primary" id="s-save">保存设置</button></div>
+
+    <div style="border-top:1px solid var(--line2);margin-top:14px;padding-top:12px">
+      <div class="field">
+        <label>账本密码（两个人共用的那个；改完记得告诉对方）</label>
+        <div class="grid2">
+          <input type="password" id="s-master-cur" placeholder="当前账本密码">
+          <input type="password" id="s-master-new" placeholder="新账本密码（至少 4 位）">
+        </div>
+      </div>
+      <div class="row-btns"><button class="btn" id="s-master-save">修改账本密码</button></div>
+      <p style="font-size:12px;color:var(--muted);margin:10px 0 0;line-height:1.7">
+        账本密码忘了就没有任何办法打开账本了（它就是解密钥匙）。真忘了只能走下面的「重置本机」。
+      </p>
+    </div>
     <div class="msg" id="set-msg"></div>
   </div>
 
@@ -359,7 +373,8 @@ input[type=password]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(-
     <h3>危险操作</h3>
     <div class="row-btns">
       <button class="btn mini" id="d-demo">载入演示数据</button>
-      <button class="btn mini" id="d-clear" style="color:var(--bad);border-color:#f3c9c5">清空全部数据</button>
+      <button class="btn mini" id="d-clear" style="color:var(--bad);border-color:#f3c9c5">清空全部记录</button>
+      <button class="btn mini" id="d-reset" style="color:var(--bad);border-color:#f3c9c5">重置本机（密码一起重来）</button>
     </div>
   </div>
 
@@ -1483,6 +1498,41 @@ function bind() {
     S.entries = []; S.checks = {};
     saveState();
     renderEntry(); renderCheck(); renderReport(); renderData();
+  });
+
+  // 修改账本密码：验证旧密码后重新加密，数据不动
+  $("#s-master-save").addEventListener("click", async () => {
+    const el = $("#set-msg");
+    const bad = (m) => { el.className = "msg show err"; el.textContent = m; };
+    const cur = $("#s-master-cur").value;
+    const np = $("#s-master-new").value;
+    if (!np || np.length < 4) { bad("新账本密码至少 4 位"); return; }
+    const blob = localStorage.getItem(KEY);
+    if (!blob) { bad("本机没有账本数据"); return; }
+    try {
+      await decryptWith(blob, cur);
+    } catch (e) {
+      bad("当前账本密码不对");
+      return;
+    }
+    await writeChain;
+    masterKey = await deriveMaster(np, SALT);
+    await saveState();
+    await rememberSession();
+    $("#s-master-cur").value = "";
+    $("#s-master-new").value = "";
+    el.className = "msg show good";
+    el.textContent = "账本密码已改。记得马上告诉对方——她导入你的备份时要用新密码。";
+  });
+
+  // 彻底重置：连密码一起重来
+  $("#d-reset").addEventListener("click", () => {
+    if (!confirm("重置会清空这台手机上的一切：所有记录 + 所有密码，然后重新开始。\n\n强烈建议先导出备份。确定继续吗？")) return;
+    if (!confirm("再确认一次：清空后无法恢复。")) return;
+    localStorage.removeItem(KEY);
+    localStorage.removeItem(LEGACY_KEY);
+    sessionStorage.removeItem(SESS);
+    location.reload();
   });
   $("#d-demo").addEventListener("click", loadDemo);
 
