@@ -192,7 +192,8 @@ input[type=password]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(-
   .print-title{display:block!important}
 }
 .print-title{display:none;font-size:18px;font-weight:700;margin:0 0 4px}
-input{min-width:0}.dr,.card,.li{overflow-wrap:anywhere}.dr{grid-template-columns:1fr 1fr 1fr}.tag{white-space:normal}@media print{button{display:none!important}}</style>
+input{min-width:0}.dr,.card,.li{overflow-wrap:anywhere}.dr{grid-template-columns:1fr 1fr 1fr}.tag{white-space:normal}@media print{button{display:none!important}}@media(max-width:520px){.logo small{display:none}.head{gap:4px}.who{font-size:0}.who b{font-size:14px;max-width:26vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+</style>
 </head>
 <body>
 
@@ -207,10 +208,10 @@ input{min-width:0}.dr,.card,.li{overflow-wrap:anywhere}.dr{grid-template-columns
 
 <header>
   <div class="head">
-    <div class="logo">记件账本<small>双人核对版</small></div>
+    <div class="logo">记件账本<small>单机双人版</small></div>
     <div class="spacer"></div>
     <div class="who">当前身份 <b id="who-now">我</b>
-<button class="btn mini" id="lock-now">锁定</button>
+<button class="btn mini primary" id="switch-role">切换</button><button class="btn mini" id="lock-now">锁定</button>
     </div>
   </div>
 </header>
@@ -325,8 +326,7 @@ input{min-width:0}.dr,.card,.li{overflow-wrap:anywhere}.dr{grid-template-columns
       </select>
     </div>
     <div class="field">
-<label>更改本人身份密码（无需修改时留空）</label><input type="password" id="old-id" placeholder="当前身份密码">
-      <input type="password" id="s-pw-new" placeholder="至少 4 位">
+同一台手机上可直接切换记账人。解锁后，使用本机的人都可以切换身份修改账目。
     </div>
     <div id="pw-status" style="font-size:13px;color:var(--muted);line-height:1.8;margin:4px 0 10px"></div>
     <div class="row-btns"><button class="btn primary" id="s-save">保存设置</button></div>
@@ -668,7 +668,24 @@ function showView(v) {
 }
 
 /* ==================== 录入 ==================== */
-let entryBy = "a";
+const drafts=new Map();
+async function switchRole(){
+ const btn=$('#switch-role');if(btn.disabled||!S)return;
+ btn.disabled=true;
+ try{
+  const date=$('#f-date').value;
+  drafts.set(S.me+date,[$('#f-qty').value,$('#f-price').value]);
+  S.me=S.me==='a'?'b':'a';
+  const draft=drafts.get(S.me+date)||['',''];
+  $('#f-qty').value=draft[0];$('#f-price').value=draft[1];
+  $('#s-master-cur').value=$('#s-master-new').value='';
+  setFormMsg('');updateAmtPreview();renderEntry();
+  if(curView==='check')renderCheck();
+  if(curView==='report')renderReport();
+  if(curView==='data')renderData();
+  await saveState();await rememberSession();
+ }finally{btn.disabled=false}
+}
 
 function setFormMsg(text, kind) {
   const el = $("#form-msg");
@@ -700,13 +717,13 @@ function cell(e){return e?`<div class="side">${fmtQty(e.qty)} × ${fmtPrice(e.pr
 function renderAudit(m,report){
  if(!m.days.length)return `<div class="card empty">${esc(m.month)} 暂无记录</div>`;
  const head=`<div class="card"><h3>${esc(m.month)} 月度自动核对 ${badge(m.status)}</h3>${m.ok} / ${m.days.length} 个记账日一致 · ${m.diff} 笔不同 · ${m.missing} 笔单方录入${totals(m)}</div>`;
- const hint=`<div class="alert warn">按日期、件数和单价逐笔匹配，顺序不限。${S.mode==='sum'?'当前为双方相加模式。':'未对上的账目不计入已对上金额。'}两台手机需先在「数据」导入对方备份。</div>`;
+ const hint=`<div class="alert warn">按日期、件数和单价逐笔匹配，顺序不限。${S.mode==='sum'?'当前为双方相加模式。':'未对上的账目不计入已对上金额。'}同一手机切换记账人即可核对。</div>`;
  const table=report?`<div class="card tblwrap"><table><tr><th>单价</th><th>${party('a')} 件</th><th>${party('b')} 件</th><th>金额（元）<br>${label()}</th></tr>${[...new Set(m.days.flatMap(d=>d.rows.flatMap(r=>[r.a?.price,r.b?.price])))].filter(p=>p!=null).sort((a,b)=>a-b).map(p=>{const rows=m.days.flatMap(d=>d.rows);const q=k=>fmtQty(rows.reduce((n,r)=>n+(r[k]?.price===p?r[k].qty:0),0));const amount=rows.flatMap(r=>S.mode==='sum'?[r.a,r.b]:rowStatus(r)==='same'?[r.a]:[]).reduce((n,e)=>n+(e?.price===p?amtOf(e):0),0);return `<tr><td>${fmtPrice(p)}</td><td>${q('a')}</td><td>${q('b')}</td><td>${fmtMoney(amount)}</td></tr>`}).join('')}</table></div>`:'';
  return head+hint+table+m.days.map(d=>`<div class="daycard"><div class="dayhead"><b>${fmtDate(d.date)} ${weekday(d.date)}</b>${badge(d.status)}</div><div class="dbody"><div class="dh-row"><div>每日核对</div><div>${party('a')}</div><div>${party('b')}</div></div>${d.rows.map(r=>`<div class="dr"><div>第 ${r.idx+1} 笔<br>${badge(!r.a||!r.b?'待补录':STATUS_TEXT[rowStatus(r)])}</div>${cell(r.a)}${cell(r.b)}</div>`).join('')}${totals(d)}</div></div>`).join('');
 }
 function renderCheck(){const m=$('#ck-month').value||curMonth();$('#rp-month').value=m;$('#ck-body').innerHTML=renderAudit(computeMonth(m),false)}
 function renderReport(){const m=$('#rp-month').value||curMonth();$('#ck-month').value=m;$('#rp-body').innerHTML=renderAudit(computeMonth(m),true)}
-async function verifyLogin(by){if(by!==S.me||!S.pw[by])return false;const pw=$('#old-id').value;$('#old-id').value='';if(await deriveCheck(pw,SALT,'pw:'+by)===S.pw[by])return true;alert('当前身份密码不对');return false}
+
 
 
 function renderData() {
@@ -715,7 +732,7 @@ function renderData() {
   $("#s-mode").value = S.mode;
   $("#who-now").textContent = nameOf(S.me);
 
-$('#pw-status').textContent='身份密码仅供本人使用，不要告诉对方。';
+
   const el = $("#data-msg");
   if (S.lastExport) {
     const days = Math.floor((Date.now() - S.lastExport) / 86400000);
@@ -871,6 +888,7 @@ function bind() {
 function syncDate(){const m=$('#f-date').value.slice(0,7);$('#ck-month').value=$('#rp-month').value=m;setFormMsg('');renderEntry()}
  $('#f-date').onchange=syncDate;
  $('#next-day').onclick=()=>{if($('#f-qty').value&&!confirm('这笔还没保存，放弃并跳转下一日？'))return;$('#f-date').value=shiftDay($('#f-date').value||todayStr(),1);$('#f-qty').value=$('#f-price').value='';updateAmtPreview();syncDate()};
+ $('#switch-role').onclick=switchRole;
  $('#lock-now').onclick=async()=>{await writeChain;sessionStorage.removeItem(SESS);location.reload()};
  ['#f-qty','#f-price'].forEach(sel=>{
     $(sel).addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); submitEntry(); } });
@@ -904,13 +922,7 @@ function syncDate(){const m=$('#f-date').value.slice(0,7);$('#ck-month').value=$
   });
   $("#s-save").addEventListener("click", async () => {
     const el = $("#set-msg");
-    const newPw = $("#s-pw-new").value;
-    if (newPw) {
-      if (newPw.length < 4) { el.className = "msg show err"; el.textContent = "新密码至少 4 位"; return; }
-      if (!(await verifyLogin(S.me))) return;
-      S.pw[S.me] = await deriveCheck(newPw, SALT, "pw:" + S.me);
-      $("#s-pw-new").value = "";
-    }
+
     const a = $("#s-name-a").value.trim() || "我";
     const b = $("#s-name-b").value.trim() || "老板娘";
     S.names = { a, b };
@@ -988,11 +1000,9 @@ function renderLockSetup() {
       '<div class="seg wide" id="l-who">' +
         '<button data-who="a" class="on">我</button><button data-who="b">老板娘</button>' +
       '</div></div>' +
-    '<div class="field"><label>我自己的身份密码（只有你自己知道）</label>' +
-      '<input type="password" id="l-pw" placeholder="至少 4 位"></div>' +
+
     '<button class="btn primary block" id="l-go">' + (legacy ? "创建加密账本（会导入旧数据）" : "创建账本") + '</button>' +
-    '<div class="lockhint">账本密码两人都要知道，否则看不到共同的账。<br>' +
-      '身份密码只属于你自己——对方的密码由她本人在她自己手机上设置，你不用知道，也不该知道。<br>' +
+    '<div class="lockhint">解锁后可直接切换记账人，无需身份密码。<br>' +
       '忘了密码数据就打不开了，请记在纸上。</div>';
 
   let who = "a";
@@ -1004,17 +1014,16 @@ function renderLockSetup() {
 }
 
 async function setupLedger(who) {
-  const mp = $("#l-master").value, pw = $("#l-pw").value;
+const mp=$("#l-master").value;
   if (mp.length < 4) { lockErr("账本密码至少 4 位"); return; }
-  if (pw.length < 4) { lockErr("身份密码至少 4 位"); return; }
+
   lockErr("正在创建…");
   SALT = newSalt();
   masterKey = await deriveMaster(mp, SALT);
   S = clone(DEFAULT_STATE);
   S.pw = { a: "", b: "" };
   S.pwSet = { a: 0, b: 0 };
-  S.pw[who] = await deriveCheck(pw, SALT, "pw:" + who);
-  S.pwSet[who] = Date.now();
+
   S.me = who;
 
   // 导入旧版明文数据
@@ -1063,8 +1072,8 @@ async function doUnlock() {
 
 function enterApp() {
   $("#lock").classList.add("gone");
-  lockErr("");
-  entryBy = S.me;
+lockErr("");$("#lock-body").textContent="";
+
   $("#f-date").value = todayStr();
   $("#ck-month").value = curMonth();
   $("#rp-month").value = curMonth();
