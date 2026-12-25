@@ -192,7 +192,7 @@ input[type=password]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(-
   .print-title{display:block!important}
 }
 .print-title{display:none;font-size:18px;font-weight:700;margin:0 0 4px}
-</style>
+input{min-width:0}.dr,.card,.li{overflow-wrap:anywhere}.dr{grid-template-columns:1fr 1fr 1fr}.tag{white-space:normal}@media print{button{display:none!important}}</style>
 </head>
 <body>
 
@@ -210,7 +210,7 @@ input[type=password]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(-
     <div class="logo">记件账本<small>双人核对版</small></div>
     <div class="spacer"></div>
     <div class="who">当前身份 <b id="who-now">我</b>
-      <button class="btn mini ghost" id="btn-switch" title="切换录入身份">切换</button>
+<button class="btn mini" id="lock-now">锁定</button>
     </div>
   </div>
 </header>
@@ -233,25 +233,7 @@ input[type=password]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(-
       <label>日期</label>
       <div class="inline">
         <input type="date" id="f-date">
-        <button class="btn mini shrink" data-setdate="today">今天</button>
-        <button class="btn mini shrink" data-setdate="yesterday">昨天</button>
-      </div>
-    </div>
-
-    <div class="field">
-      <label>提交人</label>
-      <div class="seg wide" id="f-by">
-        <button data-by="a" class="on">我</button>
-        <button data-by="b">老板娘</button>
-      </div>
-    </div>
-
-    <div class="grid3">
-      <div class="field">
-        <label>款号 / 工序 <span style="color:#9aa0a6">（选填）</span></label>
-        <input type="text" id="f-item" list="item-list" placeholder="不填也行，直接记笔数" autocomplete="off">
-        <datalist id="item-list"></datalist>
-      </div>
+<button class="btn shrink primary" id="next-day">下一日 →</button></div></div><div class="grid2">
       <div class="field">
         <label>件数</label>
         <input type="text" id="f-qty" inputmode="decimal" placeholder="0" autocomplete="off">
@@ -262,10 +244,6 @@ input[type=password]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(-
       </div>
     </div>
 
-    <div class="field">
-      <label>备注（可选）</label>
-      <input type="text" id="f-note" placeholder="如 补8日、返工" autocomplete="off">
-    </div>
 
     <div class="amtbar">
       <span>本条金额</span>
@@ -342,12 +320,12 @@ input[type=password]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(-
     <div class="field">
       <label>月报结算口径</label>
       <select id="s-mode">
-        <option value="check">双方核对同一份账（重复款号只算一次，差异需确认）</option>
+        <option value="check">自动核对同一份账（只计匹配项）</option>
         <option value="sum">双方各自计件（合计 = 我 + 老板娘）</option>
       </select>
     </div>
     <div class="field">
-      <label>我的身份密码（留空表示不改；保存时会让你验证一次当前密码）</label>
+<label>更改本人身份密码（无需修改时留空）</label><input type="password" id="old-id" placeholder="当前身份密码">
       <input type="password" id="s-pw-new" placeholder="至少 4 位">
     </div>
     <div id="pw-status" style="font-size:13px;color:var(--muted);line-height:1.8;margin:4px 0 10px"></div>
@@ -372,7 +350,7 @@ input[type=password]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(-
   <div class="card">
     <h3>危险操作</h3>
     <div class="row-btns">
-      <button class="btn mini" id="d-demo">载入演示数据</button>
+
       <button class="btn mini" id="d-clear" style="color:var(--bad);border-color:#f3c9c5">清空全部记录</button>
       <button class="btn mini" id="d-reset" style="color:var(--bad);border-color:#f3c9c5">重置本机（密码一起重来）</button>
     </div>
@@ -390,20 +368,12 @@ input[type=password]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(-
 <dialog id="dlg">
   <div class="dlg-body">
     <h3 id="dlg-title">修改记录</h3>
-    <div class="grid2">
-      <div class="field"><label>日期</label><input type="date" id="e-date"></div>
-      <div class="field"><label>提交人</label>
-        <div class="seg wide" id="e-by">
-          <button data-by="a">我</button><button data-by="b">老板娘</button>
-        </div>
-      </div>
-    </div>
-    <div class="field"><label>款号 / 工序（选填）</label><input type="text" id="e-item"></div>
+<div class="field"><label>日期</label><input type="date" id="e-date"></div>
     <div class="grid2">
       <div class="field"><label>件数</label><input type="text" id="e-qty" inputmode="decimal"></div>
       <div class="field"><label>单价（元）</label><input type="text" id="e-price" inputmode="decimal"></div>
     </div>
-    <div class="field"><label>备注</label><input type="text" id="e-note"></div>
+
     <div class="row-btns">
       <button class="btn primary" id="e-save">保存</button>
       <button class="btn" id="e-del" style="color:var(--bad)">删除</button>
@@ -570,16 +540,8 @@ function weekday(str) { return WEEK[new Date(str + "T00:00:00").getDay()]; }
 function curMonth() { return todayStr().slice(0, 7); }
 
 // 金额一律用「分」为整数单位，避免浮点误差
-function toCents(v) {
-  const n = parseFloat(String(v).replace(/[，,\s]/g, ""));
-  if (!isFinite(n)) return null;
-  return Math.round(n * 100);
-}
-function toQty(v) {
-  const n = parseFloat(String(v).replace(/[，,\s]/g, ""));
-  if (!isFinite(n)) return null;
-  return Math.round(n * 1000) / 1000;
-}
+function toCents(v){v=String(v).trim();return /^(?:\d{1,6}(?:\.\d{0,2})?|\.\d{1,2})$/.test(v)?Math.round(Number(v)*100):null}
+function toQty(v){v=String(v).trim();return /^\d{1,7}(?:\.\d{1,3})?$/.test(v)?Number(v):null}
 function fmtMoney(cents) {
   const v = (cents || 0) / 100;
   return v.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -612,40 +574,20 @@ function addEntry(o) {
   saveState();
 }
 function updateEntry(id, patch) {
-  const e = S.entries.find((x) => x.id === id);
-  if (!e) return;
+const e=S.entries.find(x=>x.id===id);if(!e||e.by!==S.me)return;
   Object.assign(e, patch, { upd: Date.now() });
   delete S.checks[e.date];
   saveState();
 }
 function removeEntry(id) {
-  const e = S.entries.find((x) => x.id === id);
-  if (!e) return;
+const e=S.entries.find(x=>x.id===id);if(!e||e.by!==S.me)return;
   S.entries = S.entries.filter((x) => x.id !== id);
   delete S.checks[e.date];
   saveState();
 }
 
 /* ---- 按「款号」配对两方的条目 ---- */
-function matchDay(date) {
-  const A = entriesOfSide(date, "a");
-  const B = entriesOfSide(date, "b");
-  const items = [];
-  const seen = new Set();
-  A.concat(B).forEach((e) => {
-    if (!seen.has(e.item)) { seen.add(e.item); items.push(e.item); }
-  });
-  const rows = [];
-  items.forEach((item) => {
-    const as = A.filter((e) => e.item === item);
-    const bs = B.filter((e) => e.item === item);
-    pairUp(as, bs).forEach((p, i) => rows.push({ item, idx: i, a: p[0], b: p[1] }));
-  });
-  return rows;
-}
-
-/* 两边配对：先配「件数+单价完全一样」的，剩下的按顺序配，多出来的单独列
-   —— 款号不填时全靠这一步把相同的账对上，避免乱报差异 */
+function matchDay(date){return pairUp(entriesOfSide(date,'a'),entriesOfSide(date,'b')).map(([a,b],idx)=>({a,b,idx}))}
 function pairUp(as, bs) {
   const usedB = new Array(bs.length).fill(false);
   const pairs = [];
@@ -683,13 +625,7 @@ const STATUS_TEXT = {
 };
 
 /* 款号是选填的，没填就显示成「未填款号 / 第 N 笔」 */
-function itemLabel(item, idx) {
-  if (item) return item;
-  if (idx == null) return "（未填款号）";
-  return "（未填款号）第 " + (idx + 1) + " 笔";
-}
-
-/* ---- 一天的小计 ---- */
+function itemLabel(item){return item||'计件'}
 function dayTotals(date) {
   const A = entriesOfSide(date, "a");
   const B = entriesOfSide(date, "b");
@@ -700,124 +636,26 @@ function dayTotals(date) {
   return { sumA, sumB, qtyA, qtyB, nA: A.length, nB: B.length };
 }
 
-/* 当天应计入的金额：跟随「结算口径」
-   check = 双方核对同一份账，同一款号只算一次（差异项按我方值）
-   sum   = 双方各自计件，两方相加 */
-function dayNetTotal(date) {
-  const t = dayTotals(date);
-  if (S.mode === "sum") return t.sumA + t.sumB;
-  return matchDay(date).reduce((s, r) => {
-    const st = r.a && r.b ? "pair" : (r.a ? "onlyA" : "onlyB");
-    if (st === "onlyB") return s + amtOf(r.b);
-    return s + amtOf(r.a || r.b);
-  }, 0);
+
+function audit(date){
+ const rows=matchDay(date), t=dayTotals(date);
+ const missing=rows.filter(r=>!r.a||!r.b).length;
+ const diff=rows.filter(r=>r.a&&r.b&&rowStatus(r)!=='same').length;
+ const status=!rows.length?'无记录':diff?'有差异':missing?'待补录':'一致';
+ const picked=S.mode==='sum'?entriesOfDate(date):rows.filter(r=>rowStatus(r)==='same').map(r=>r.a);
+ return {...t,date,rows,diff,missing,status,amount:picked.reduce((n,e)=>n+amtOf(e),0),qty:picked.reduce((n,e)=>n+e.qty,0)};
 }
-function dayStatus(date) {
-  const t = dayTotals(date);
-  const rows = matchDay(date);
-  const diffs = rows.filter((r) => {
-    const st = rowStatus(r);
-    return st === "qty" || st === "price" || st === "both";
-  }).length;
-  const only = rows.filter((r) => {
-    const st = rowStatus(r);
-    return st === "onlyA" || st === "onlyB";
-  }).length;
-  const confirmed = !!S.checks[date];
-  if (!t.nA && !t.nB) return { code: "empty", diffs, only, confirmed };
-  if (!t.nA || !t.nB) return { code: "one", diffs, only, confirmed };
-  if (diffs) return { code: "diff", diffs, only, confirmed };
-  return { code: confirmed ? "done" : "ready", diffs, only, confirmed };
+function computeMonth(month){
+ const days=[...new Set(S.entries.filter(e=>e.date.startsWith(month+'-')).map(e=>e.date))].sort().map(audit);
+ const sum=k=>days.reduce((v,d)=>v+d[k],0), ok=days.filter(d=>d.status==='一致').length;
+ return {month,days,ok,status:!days.length?'无记录':ok===days.length?'一致':sum('diff')?'有差异':'待补录',sumA:sum('sumA'),sumB:sum('sumB'),qtyA:sum('qtyA'),qtyB:sum('qtyB'),amount:sum('amount'),qty:sum('qty'),missing:sum('missing'),diff:sum('diff')};
 }
-const DAY_STATUS_UI = {
-  empty: ["无记录", "mut"],
-  one: ["单方录入", "warn"],
-  diff: ["有差异", "bad"],
-  ready: ["一致待确认", "warn"],
-  done: ["已核对", "ok"]
-};
-
-/* ---- 月报计算 ---- */
-function computeMonth(month) {
-  const days = Array.from(new Set(
-    S.entries.filter((e) => e.date.startsWith(month)).map((e) => e.date)
-  )).sort();
-
-  const detail = [];   // 计入合计的明细
-  const diffs = [];    // 差异清单
-
-  days.forEach((d) => {
-    const rows = matchDay(d);
-    rows.forEach((r) => {
-      const st = rowStatus(r);
-      if (st === "qty" || st === "price" || st === "both") {
-        diffs.push({ date: d, item: r.item, st, a: r.a, b: r.b });
-      }
-    });
-
-    if (S.mode === "sum") {
-      entriesOfDate(d).forEach((e) => {
-        detail.push({
-          date: d, item: e.item, qty: e.qty, price: e.price, amount: amtOf(e),
-          src: nameOf(e.by), by: e.by, flag: false
-        });
-      });
-    } else {
-      rows.forEach((r) => {
-        const st = rowStatus(r);
-        let pick, src, flag = false;
-        if (st === "same") { pick = r.a; src = "双方一致"; }
-        else if (st === "onlyA") { pick = r.a; src = "仅" + nameOf("a"); flag = true; }
-        else if (st === "onlyB") { pick = r.b; src = "仅" + nameOf("b"); flag = true; }
-        else { pick = r.a; src = "差异·按" + nameOf("a"); flag = true; }
-        detail.push({
-          date: d, item: r.item, qty: pick.qty, price: pick.price,
-          amount: Math.round(pick.qty * pick.price), src, by: pick.by, flag
-        });
-      });
-    }
-  });
-
-  // 按款号汇总
-  const byItemMap = new Map();
-  detail.forEach((r) => {
-    let o = byItemMap.get(r.item);
-    if (!o) { o = { item: r.item, qty: 0, amount: 0, prices: new Set(), days: new Set() }; byItemMap.set(r.item, o); }
-    o.qty += r.qty;
-    o.amount += r.amount;
-    o.prices.add(r.price);
-    o.days.add(r.date);
-  });
-  const byItem = Array.from(byItemMap.values())
-    .map((o) => ({ item: o.item, qty: o.qty, amount: o.amount, prices: Array.from(o.prices).sort((x, y) => x - y), days: o.days.size }))
-    .sort((x, y) => y.amount - x.amount);
-
-  // 按日汇总
-  const byDay = days.map((d) => {
-    const rows = detail.filter((r) => r.date === d);
-    const t = dayTotals(d);
-    return {
-      date: d,
-      qty: rows.reduce((s, r) => s + r.qty, 0),
-      amount: rows.reduce((s, r) => s + r.amount, 0),
-      sumA: t.sumA, sumB: t.sumB,
-      status: dayStatus(d)
-    };
-  });
-
-  const totalAmount = detail.reduce((s, r) => s + r.amount, 0);
-  const totalQty = detail.reduce((s, r) => s + r.qty, 0);
-
-  return {
-    month, days, detail, diffs, byItem, byDay, totalAmount, totalQty,
-    diffCount: diffs.length,
-    pendingCount: detail.filter((r) => r.flag).length,
-    unconfirmedDays: byDay.filter((d) => !d.status.confirmed).length
-  };
-}
-
-/* ==================== 视图切换 ==================== */
-let curView = "entry";
+const label=()=>S.mode==='sum'?'双方相加':'已对上（只算一次）';
+const badge=s=>`<span class="tag ${s==='一致'?'ok':s==='有差异'?'bad':'warn'}">${s}</span>`;
+const party=k=>esc(nameOf(k))+(S.me===k?'（本人）':'');
+function editBtn(e){return e&&e.by===S.me?`<button class="btn mini" data-edit="${esc(e.id)}">修改</button>`:''}
+function totals(d){return `<div class="dfoot"><span>${party('a')} ${fmtQty(d.qtyA)} 件 · ${fmtMoney(d.sumA)} 元</span><span>${party('b')} ${fmtQty(d.qtyB)} 件 · ${fmtMoney(d.sumB)} 元</span></div><div class="sumline">金额差（绝对值）<b>${fmtMoney(Math.abs(d.sumA-d.sumB))} 元</b></div><div class="sumline">${label()} · ${fmtQty(d.qty)} 件<b>${fmtMoney(d.amount)} 元</b></div>`}
+let curView='entry';
 function showView(v) {
   curView = v;
   $$("nav button").forEach((b) => b.classList.toggle("on", b.dataset.view === v));
@@ -844,377 +682,40 @@ function updateAmtPreview() {
   const c = (q != null && p != null) ? Math.round(q * p) : 0;
   $("#f-amt").textContent = fmtMoney(c);
 }
-function renderEntry() {
-  if (!$("#f-date").value) $("#f-date").value = todayStr();
-  const date = $("#f-date").value || todayStr();
-
-  // 身份按钮
-  $$("#f-by button").forEach((b) => b.classList.toggle("on", b.dataset.by === entryBy));
-  $("#who-now").textContent = nameOf(S.me);
-  $("#f-by button[data-by='a']").textContent = S.names.a;
-  $("#f-by button[data-by='b']").textContent = S.names.b;
-
-  // 款号建议
-  const items = Array.from(new Set(S.entries.map((e) => e.item))).sort();
-  $("#item-list").innerHTML = items.map((i) => '<option value="' + esc(i) + '">').join("");
-
-  // 当日明细
-  const list = entriesOfDate(date);
-  $("#day-title").textContent = fmtDate(date) + " 明细";
-  $("#day-sub").textContent = weekday(date);
-
-  if (!list.length) {
-    $("#day-list").innerHTML = '<div class="empty">这一天还没有记录</div>';
-  } else {
-    $("#day-list").innerHTML = list.map((e) => {
-      const mine = e.by === S.me;
-      return '<div class="li">' +
-        '<div class="m">' +
-          '<div class="t1">' + esc(itemLabel(e.item)) +
-            '<span class="tag ' + (e.by === "a" ? "a" : "b") + '">' + esc(nameOf(e.by)) + '</span>' +
-            (mine ? '' : '<span class="tag mut">只读</span>') +
-            (e.note ? '<span class="tag mut">' + esc(e.note) + '</span>' : '') +
-          '</div>' +
-          '<div class="t2">' + fmtQty(e.qty) + ' × ' + fmtPrice(e.price) + ' = ' + fmtMoney(amtOf(e)) + '</div>' +
-        '</div>' +
-        '<div class="act">' + (mine ? '<button class="btn mini" data-edit="' + e.id + '">改</button>' : '') + '</div>' +
-      '</div>';
-    }).join("");
-  }
-
-  const t = dayTotals(date);
-  const lb = $("#day-total-label");
-  if (lb) lb.textContent = S.mode === "sum" ? "双方合计" : "核对后合计（同款只算一次）";
-  $("#day-total").textContent = fmtMoney(dayNetTotal(date)) + " 元";
+function renderEntry(){
+ const date=$('#f-date').value||todayStr(),d=audit(date);
+ $('#who-now').textContent=nameOf(S.me);
+ $('#day-title').textContent=fmtDate(date)+' 明细';$('#day-sub').textContent=weekday(date)+' · '+d.status;
+ $('#day-list').innerHTML=entriesOfDate(date).map(e=>`<div class="li"><div><span class="tag ${e.by}">${party(e.by)}</span> ${esc(e.item)} ${fmtQty(e.qty)} × ${fmtPrice(e.price)} = <b>${fmtMoney(amtOf(e))}</b> ${esc(e.note)}</div>${editBtn(e)}</div>`).join('')||'<div class="empty">还没有记录</div>';
+ $('#day-total-label').textContent='本人当日 · '+fmtQty(S.me==='a'?d.qtyA:d.qtyB)+' 件';$('#day-total').textContent=fmtMoney(S.me==='a'?d.sumA:d.sumB)+' 元';
 }
-
-function submitEntry() {
-  const date = $("#f-date").value || todayStr();
-  const item = $("#f-item").value.trim();
-  const qty = toQty($("#f-qty").value);
-  const price = toCents($("#f-price").value);
-
-  if (qty == null || qty <= 0) { setFormMsg("件数要填一个大于 0 的数字", "err"); $("#f-qty").focus(); return; }
-  if (price == null || price < 0) { setFormMsg("单价要填数字（可以是 0）", "err"); $("#f-price").focus(); return; }
-
-  addEntry({ date, item, qty, price, note: $("#f-note").value.trim(), by: entryBy });
-
-  // 重复单价提醒
-  const prev = lastPriceOf(item);
-  let tip = "已保存：" + item + " " + fmtQty(qty) + " × " + fmtPrice(price) + " = " + fmtMoney(Math.round(qty * price)) + " 元";
-  if (prev != null && prev !== price) {
-    tip += "（注意：这个款号上次单价是 " + fmtPrice(prev) + " 元）";
-  }
-  setFormMsg(tip, "good");
-
-  $("#f-qty").value = "";
-  $("#f-note").value = "";
-  $("#f-qty").focus();
-  renderEntry();
+function submitEntry(){
+ const date=$('#f-date').value,qty=toQty($('#f-qty').value),price=toCents($('#f-price').value);
+ if(!date||!qty||price==null)return setFormMsg('请检查日期、件数及单价（最多两位小数）','err');
+ addEntry({date,qty,price,item:'',note:'',by:S.me});
+ setFormMsg(fmtDate(date)+' 已记 '+fmtQty(qty)+' 件，'+fmtMoney(amtOf({qty,price}))+' 元');
+ $('#f-qty').value='';updateAmtPreview();$('#f-qty').focus();renderEntry();
 }
-
-/* ==================== 核对 ==================== */
-function renderCheck() {
-  const month = $("#ck-month").value || curMonth();
-  const days = Array.from(new Set(
-    S.entries.filter((e) => e.date.startsWith(month)).map((e) => e.date)
-  )).sort();
-
-  if (!days.length) {
-    $("#ck-body").innerHTML = '<div class="card"><div class="empty">' + esc(month) + ' 还没有任何记录<br><br>先去「录入」页记几笔吧</div></div>';
-    return;
-  }
-
-  let html = "";
-  days.forEach((d) => {
-    const rows = matchDay(d);
-    const t = dayTotals(d);
-    const st = dayStatus(d);
-    const ui = DAY_STATUS_UI[st.code];
-    const tags = ['<span class="tag ' + ui[1] + '">' + ui[0] + '</span>'];
-    if (st.diffs) tags.push('<span class="tag bad">' + st.diffs + ' 处差异</span>');
-    if (st.only) tags.push('<span class="tag warn">' + st.only + ' 项单方</span>');
-
-    html += '<div class="daycard" data-d="' + d + '">' +
-      '<div class="dayhead">' +
-        '<span class="d">' + fmtDate(d) + '</span>' +
-        '<span class="w">' + weekday(d) + '</span>' +
-        tags.join("") +
-        '<span class="spacer"></span>' +
-        '<button class="btn mini ' + (st.confirmed ? "ok" : "") + '" data-toggle-day="' + d + '">' +
-          (st.confirmed ? "已核对 ✓ 撤销" : "确认本日") +
-        '</button>' +
-      '</div><div class="dbody">' +
-      '<div class="dh-row"><div>款号 / 工序</div><div>' + esc(nameOf("a")) + '</div><div>' + esc(nameOf("b")) + '</div></div>';
-
-    rows.forEach((r, i) => {
-      const s = rowStatus(r);
-      const isDiff = s === "qty" || s === "price" || s === "both";
-      const cellA = r.a
-        ? fmtQty(r.a.qty) + ' × ' + fmtPrice(r.a.price) + '<small>' + fmtMoney(amtOf(r.a)) + '</small>'
-        : '<span class="side no">—</span>';
-      const cellB = r.b
-        ? fmtQty(r.b.qty) + ' × ' + fmtPrice(r.b.price) + '<small>' + fmtMoney(amtOf(r.b)) + '</small>'
-        : '<span class="side no">—</span>';
-
-      html += '<div class="dr' + (isDiff ? " badrow" : "") + '">' +
-        '<div class="item">' + esc(itemLabel(r.item, r.idx)) +
-          (isDiff ? ' <span class="tag bad">' + STATUS_TEXT[s] + '</span>' : '') + '</div>' +
-        '<div class="side' + (isDiff && r.a && r.b && r.a.qty !== r.b.qty ? " diffv" : "") + '">' +
-          (r.a ? fmtQty(r.a.qty) + ' × ' + fmtPrice(r.a.price) + '<small>' + fmtMoney(amtOf(r.a)) + '</small>' : '<span class="no">—</span>') +
-        '</div>' +
-        '<div class="side' + (isDiff && r.a && r.b && r.b.qty !== r.a.qty ? " diffv" : "") + '">' +
-          (r.b ? fmtQty(r.b.qty) + ' × ' + fmtPrice(r.b.price) + '<small>' + fmtMoney(amtOf(r.b)) + '</small>' : '<span class="no">—</span>') +
-        '</div>' +
-        '<div class="acts">' +
-          (r.a && r.a.by === S.me ? '<button class="btn mini" data-edit="' + r.a.id + '">改我方</button>' : '') +
-          (r.b && r.b.by === S.me ? '<button class="btn mini" data-edit="' + r.b.id + '">改我方</button>' : '') +
-          (isDiff && r.a && r.b ? '<button class="btn mini" data-adopt="' + d + '|' + i + '|a">采用' + esc(nameOf("a")) + '值</button>' +
-                                  '<button class="btn mini" data-adopt="' + d + '|' + i + '|b">采用' + esc(nameOf("b")) + '值</button>' : '') +
-        '</div>' +
-      '</div>';
-    });
-
-    html += '<div class="dfoot">' +
-      '<div class="s">' + esc(nameOf("a")) + ' <b>' + fmtQty(t.qtyA) + '</b> 件 · <b>' + fmtMoney(t.sumA) + '</b> 元</div>' +
-      '<div class="s">' + esc(nameOf("b")) + ' <b>' + fmtQty(t.qtyB) + '</b> 件 · <b>' + fmtMoney(t.sumB) + '</b> 元</div>' +
-      '<div class="s">' +
-        (S.mode === "sum" ? "合计" : "核对后合计") +
-        ' <b>' + fmtMoney(dayNetTotal(d)) + '</b> 元' +
-        (S.mode === "sum" ? "" : '<span style="color:#6b7280;font-size:12px"> （同一款号只算一次）</span>') +
-      '</div>' +
-    '</div></div></div>';
-  });
-
-  $("#ck-body").innerHTML = html;
-
-  // 校验已核对日期有没有被改动过
-  Object.keys(S.checks).filter((d) => d.startsWith(month)).forEach(async (d) => {
-    const rec = S.checks[d];
-    if (!rec || !rec.hash) return;
-    const card = document.querySelector('.daycard[data-d="' + d + '"]');
-    if (!card) return;
-    const h = await dayDigest(d);
-    if (!card.isConnected) return;
-    if (h !== rec.hash) {
-      card.classList.add("tamper");
-      const head = card.querySelector(".dayhead");
-      const sp = head.querySelector(".spacer");
-      const tag = document.createElement("span");
-      tag.className = "tag bad";
-      tag.textContent = "⚠ 核对后被改动";
-      head.insertBefore(tag, sp);
-    }
-  });
+function cell(e){return e?`<div class="side">${fmtQty(e.qty)} × ${fmtPrice(e.price)}<small>${fmtMoney(amtOf(e))} 元 ${esc(e.item)} ${esc(e.note)}</small>${editBtn(e)}</div>`:'<div class="side">未录入</div>'}
+function renderAudit(m,report){
+ if(!m.days.length)return `<div class="card empty">${esc(m.month)} 暂无记录</div>`;
+ const head=`<div class="card"><h3>${esc(m.month)} 月度自动核对 ${badge(m.status)}</h3>${m.ok} / ${m.days.length} 个记账日一致 · ${m.diff} 笔不同 · ${m.missing} 笔单方录入${totals(m)}</div>`;
+ const hint=`<div class="alert warn">按日期、件数和单价逐笔匹配，顺序不限。${S.mode==='sum'?'当前为双方相加模式。':'未对上的账目不计入已对上金额。'}两台手机需先在「数据」导入对方备份。</div>`;
+ const table=report?`<div class="card tblwrap"><table><tr><th>单价</th><th>${party('a')} 件</th><th>${party('b')} 件</th><th>金额（元）<br>${label()}</th></tr>${[...new Set(m.days.flatMap(d=>d.rows.flatMap(r=>[r.a?.price,r.b?.price])))].filter(p=>p!=null).sort((a,b)=>a-b).map(p=>{const rows=m.days.flatMap(d=>d.rows);const q=k=>fmtQty(rows.reduce((n,r)=>n+(r[k]?.price===p?r[k].qty:0),0));const amount=rows.flatMap(r=>S.mode==='sum'?[r.a,r.b]:rowStatus(r)==='same'?[r.a]:[]).reduce((n,e)=>n+(e?.price===p?amtOf(e):0),0);return `<tr><td>${fmtPrice(p)}</td><td>${q('a')}</td><td>${q('b')}</td><td>${fmtMoney(amount)}</td></tr>`}).join('')}</table></div>`:'';
+ return head+hint+table+m.days.map(d=>`<div class="daycard"><div class="dayhead"><b>${fmtDate(d.date)} ${weekday(d.date)}</b>${badge(d.status)}</div><div class="dbody"><div class="dh-row"><div>每日核对</div><div>${party('a')}</div><div>${party('b')}</div></div>${d.rows.map(r=>`<div class="dr"><div>第 ${r.idx+1} 笔<br>${badge(!r.a||!r.b?'待补录':STATUS_TEXT[rowStatus(r)])}</div>${cell(r.a)}${cell(r.b)}</div>`).join('')}${totals(d)}</div></div>`).join('');
 }
+function renderCheck(){const m=$('#ck-month').value||curMonth();$('#rp-month').value=m;$('#ck-body').innerHTML=renderAudit(computeMonth(m),false)}
+function renderReport(){const m=$('#rp-month').value||curMonth();$('#ck-month').value=m;$('#rp-body').innerHTML=renderAudit(computeMonth(m),true)}
+async function verifyLogin(by){if(by!==S.me||!S.pw[by])return false;const pw=$('#old-id').value;$('#old-id').value='';if(await deriveCheck(pw,SALT,'pw:'+by)===S.pw[by])return true;alert('当前身份密码不对');return false}
 
-/* 当天记录的指纹：用于发现"核对完之后又被改过" */
-async function dayDigest(date) {
-  const rows = entriesOfDate(date)
-    .map((e) => [e.id, e.date, e.item, e.qty, e.price, e.by].join("|"))
-    .sort();
-  return sha256(rows.join(";"));
-}
 
-/* 让对方密码来授权 */
-async function askPassword(by, why) {
-  if (!S.pw[by]) {
-    alert("「" + nameOf(by) + "」还没有设置身份密码。\n" +
-      "订正她的记录需要她本人先在自己手机上设置密码，然后把密码告诉你，或者由她本人来改。");
-    return false;
-  }
-  const pw = prompt("「" + nameOf(by) + "」的记录要改动，需要她的密码确认（" + why + "）：");
-  if (pw == null) return false;
-  if (!pw) { alert("没有输入密码"); return false; }
-  const h = await deriveCheck(pw, SALT, "pw:" + by);
-  if (h !== S.pw[by]) { alert("密码不对，取消操作"); return false; }
-  return true;
-}
-
-/* 第一次给某个身份设置密码：必须由本人在场输入 */
-async function setIdentityPassword(by) {
-  const pw = prompt("请「" + nameOf(by) + "」本人输入她要用的身份密码（至少 4 位）：\n\n" +
-    "注意：这个密码只有她该知道。设置后，别人改她的记录都要经过她同意。");
-  if (pw == null) return false;
-  if (!pw || pw.length < 4) { alert("密码至少要 4 位"); return false; }
-  S.pw[by] = await deriveCheck(pw, SALT, "pw:" + by);
-  S.pwSet = S.pwSet || {};
-  S.pwSet[by] = Date.now();
-  await saveState();
-  alert("「" + nameOf(by) + "」的身份密码已设置。");
-  return true;
-}
-
-/* 切换身份时的登录校验 */
-async function verifyLogin(by) {
-  if (!S.pw[by]) {
-    if (!confirm("「" + nameOf(by) + "」的身份密码还没有设置。\n\n" +
-      "如果这台手机是她的，请把手机交给她本人来设置。\n现在让她设置吗？")) return false;
-    const done = await setIdentityPassword(by);
-    if (!done) return false;
-    renderData();
-    return true;
-  }
-  const pw = prompt("切换到「" + nameOf(by) + "」需要输入她的身份密码：");
-  if (pw == null) return false;
-  if (!pw) { alert("没有输入密码"); return false; }
-  const h = await deriveCheck(pw, SALT, "pw:" + by);
-  if (h !== S.pw[by]) { alert("密码不对"); return false; }
-  return true;
-}
-
-/* 采用某方值：把另一方的记录改成一样的（改对方的必须知道对方密码） */
-async function adoptValue(date, idx, side) {
-  const rows = matchDay(date);
-  const r = rows[idx];
-  if (!r || !r.a || !r.b) return;
-  const src = side === "a" ? r.a : r.b;
-  const dst = side === "a" ? r.b : r.a;
-  const before = { qty: dst.qty, price: dst.price };
-  if (before.qty === src.qty && before.price === src.price) return;
-
-  if (dst.by !== S.me) {
-    const ok = await askPassword(dst.by, "把这条订正为 " + fmtQty(src.qty) + " × " + fmtPrice(src.price));
-    if (!ok) return;
-  }
-
-  dst.qty = src.qty;
-  dst.price = src.price;
-  dst.upd = Date.now();
-  dst.fix = { by: S.me, at: Date.now(), from: before };
-  delete S.checks[date];
-  await saveState();
-  renderCheck();
-}
-
-async function toggleDayCheck(date) {
-  if (S.checks[date]) {
-    delete S.checks[date];
-    await saveState(); renderCheck(); return;
-  }
-  const st = dayStatus(date);
-  if (st.code === "one") {
-    if (!confirm("这一天只有一方录入，确认核对完成吗？")) return;
-  } else if (st.code === "diff") {
-    if (!confirm("这一天还有 " + st.diffs + " 处差异没处理，仍然标记为已核对吗？")) return;
-  }
-  S.checks[date] = { by: S.me, at: Date.now(), hash: await dayDigest(date) };
-  await saveState();
-  renderCheck();
-}
-
-/* ==================== 月报 ==================== */
-function renderReport() {
-  const month = $("#rp-month").value || curMonth();
-  const M = computeMonth(month);
-  const [y, m] = month.split("-");
-
-  if (!M.detail.length) {
-    $("#rp-body").innerHTML = '<div class="card"><div class="empty">' + y + " 年 " + (+m) + ' 月还没有记录</div></div>';
-    return;
-  }
-
-  let html = "";
-  html += '<div class="print-title">' + y + " 年 " + (+m) + " 月 记件账目报告</div>";
-  html += '<div class="kpis">' +
-    kpi("本月件数", fmtQty(M.totalQty), "件", "") +
-    kpi("本月金额", fmtMoney(M.totalAmount), "元", "hi") +
-    kpi("出勤天数", M.days.length, "天", "") +
-    kpi("款号数", M.byItem.length, "个", "") +
-  "</div>";
-
-  if (M.diffCount) {
-    html += '<div class="alert">⚠ 有 <b>' + M.diffCount + '</b> 处两方数据不一致，月报中差异项暂按「' +
-      esc(nameOf("a")) + '」的数值计算。请到「核对」页处理后再出报告。</div>';
-  } else if (M.pendingCount) {
-    html += '<div class="alert warn">有 <b>' + M.pendingCount + '</b> 项只有一方录入（已计入合计），请确认是否漏记。</div>';
-  }
-
-  // 按款号汇总
-  html += '<div class="card"><h3>按款号 / 工序汇总</h3><div class="tblwrap"><table>' +
-    '<thead><tr><th>款号 / 工序</th><th>件数</th><th>单价</th><th>金额</th><th>占比</th></tr></thead><tbody>';
-  M.byItem.forEach((o) => {
-    const priceTxt = o.prices.length === 1 ? fmtPrice(o.prices[0]) : "多个";
-    const pct = M.totalAmount ? (o.amount / M.totalAmount * 100) : 0;
-    html += '<tr><td>' + esc(itemLabel(o.item)) + '</td><td>' + fmtQty(o.qty) + '</td><td>' + priceTxt +
-      '</td><td>' + fmtMoney(o.amount) + '</td><td>' + pct.toFixed(1) + '%</td></tr>';
-  });
-  html += '</tbody><tfoot><tr><td>合计</td><td>' + fmtQty(M.totalQty) + '</td><td></td><td>' +
-    fmtMoney(M.totalAmount) + '</td><td>100%</td></tr></tfoot></table></div></div>';
-
-  // 按日汇总
-  html += '<div class="card"><h3>按日汇总</h3><div class="tblwrap"><table>' +
-    '<thead><tr><th>日期</th><th>件数</th><th>' + esc(nameOf("a")) + '</th><th>' + esc(nameOf("b")) +
-    '</th><th>金额</th><th>核对</th></tr></thead><tbody>';
-  M.byDay.forEach((d) => {
-    const ui = DAY_STATUS_UI[d.status.code];
-    html += '<tr><td>' + fmtDate(d.date) + ' ' + weekday(d.date) + '</td><td>' + fmtQty(d.qty) +
-      '</td><td>' + fmtMoney(d.sumA) + '</td><td>' + fmtMoney(d.sumB) + '</td><td><b>' +
-      fmtMoney(d.amount) + '</b></td><td><span class="tag ' + ui[1] + '">' + ui[0] + '</span></td></tr>';
-  });
-  html += '</tbody><tfoot><tr><td>合计</td><td>' + fmtQty(M.totalQty) + '</td><td></td><td></td><td>' +
-    fmtMoney(M.totalAmount) + '</td><td></td></tr></tfoot></table></div></div>';
-
-  // 差异清单
-  if (M.diffs.length) {
-    html += '<div class="card"><h3>差异清单 <span class="sub">两方数值不同，需确认</span></h3><div class="tblwrap"><table>' +
-      '<thead><tr><th>日期</th><th>款号</th><th>' + esc(nameOf("a")) + '</th><th>' + esc(nameOf("b")) +
-      '</th><th>差额</th></tr></thead><tbody>';
-    M.diffs.forEach((x) => {
-      const aa = amtOf(x.a), bb = amtOf(x.b);
-      html += '<tr><td>' + fmtDate(x.date) + '</td><td>' + esc(itemLabel(x.item)) + '</td>' +
-        '<td>' + fmtQty(x.a.qty) + '×' + fmtPrice(x.a.price) + '</td>' +
-        '<td>' + fmtQty(x.b.qty) + '×' + fmtPrice(x.b.price) + '</td>' +
-        '<td style="color:var(--bad)">' + fmtMoney(aa - bb) + '</td></tr>';
-    });
-    html += '</tbody></table></div></div>';
-  }
-
-  // 全部明细
-  html += '<div class="card"><h3>全部明细 <span class="sub">' + M.detail.length + ' 条</span></h3><div class="tblwrap"><table>' +
-    '<thead><tr><th>日期</th><th>款号</th><th>件数</th><th>单价</th><th>金额</th><th>来源</th></tr></thead><tbody>';
-  M.detail.forEach((r) => {
-    html += '<tr><td>' + fmtDate(r.date) + '</td><td>' + esc(itemLabel(r.item)) + '</td><td>' + fmtQty(r.qty) +
-      '</td><td>' + fmtPrice(r.price) + '</td><td>' + fmtMoney(r.amount) + '</td><td style="font-size:12px;color:' +
-      (r.flag ? "var(--warn)" : "var(--muted)") + '">' + esc(r.src) + '</td></tr>';
-  });
-  html += '</tbody><tfoot><tr><td>合计</td><td></td><td>' + fmtQty(M.totalQty) + '</td><td></td><td>' +
-    fmtMoney(M.totalAmount) + '</td><td></td></tr></tfoot></table></div></div>';
-
-  html += '<footer class="note">' + y + " 年 " + (+m) + " 月 · 共 " + M.days.length + " 天 · 生成于 " +
-    todayStr() + "<br>结算口径：" + (S.mode === "sum" ? "双方各自计件相加" : "双方核对同一份账") + "</footer>";
-
-  $("#rp-body").innerHTML = html;
-}
-function kpi(k, v, unit, cls) {
-  return '<div class="kpi ' + (cls || "") + '"><div class="k">' + k + '</div><div class="v">' + v +
-    '<small>' + unit + '</small></div></div>';
-}
-
-/* ==================== 数据 ==================== */
 function renderData() {
   $("#s-name-a").value = S.names.a;
   $("#s-name-b").value = S.names.b;
   $("#s-mode").value = S.mode;
   $("#who-now").textContent = nameOf(S.me);
 
-  // 两个身份密码的设置状态
-  const fmtTs = (t) => {
-    const d = new Date(t);
-    return (d.getMonth() + 1) + "月" + d.getDate() + "日 " + pad(d.getHours()) + ":" + pad(d.getMinutes());
-  };
-  const line = (by) => {
-    const set = !!S.pw[by];
-    const t = (S.pwSet && S.pwSet[by]) ? fmtTs(S.pwSet[by]) : "";
-    return '<div><span class="tag ' + (set ? "ok" : "warn") + '">' + esc(nameOf(by)) + '</span> ' +
-      (set ? "身份密码已设置" + (t ? "（" + t + "）" : "") : "还没设密码 —— 由她本人在自己手机上设置") + '</div>';
-  };
-  const ps = $("#pw-status");
-  if (ps) {
-    ps.innerHTML = line("a") + line("b") +
-      '<div style="margin-top:6px;color:#6b7280">身份密码只有本人该知道；对方没设密码时，你也没法替他设。</div>';
-  }
-
+$('#pw-status').textContent='身份密码仅供本人使用，不要告诉对方。';
   const el = $("#data-msg");
   if (S.lastExport) {
     const days = Math.floor((Date.now() - S.lastExport) / 86400000);
@@ -1267,30 +768,7 @@ function exportAllCSV() {
   });
   download("记件账本-全部明细-" + todayStr() + ".csv", toCSV(rows), "text/csv");
 }
-function exportReportCSV() {
-  const month = $("#rp-month").value || curMonth();
-  const M = computeMonth(month);
-  const rows = [];
-  rows.push([month + " 月报"]);
-  rows.push(["总件数", M.totalQty, "总金额", fmtMoney(M.totalAmount), "天数", M.days.length]);
-  rows.push([]);
-  rows.push(["按款号汇总"]);
-  rows.push(["款号/工序", "件数", "单价", "金额"]);
-  M.byItem.forEach((o) => rows.push([itemLabel(o.item), o.qty, o.prices.length === 1 ? fmtPrice(o.prices[0]) : "多个", fmtMoney(o.amount)]));
-  rows.push(["合计", M.totalQty, "", fmtMoney(M.totalAmount)]);
-  rows.push([]);
-  rows.push(["全部明细"]);
-  rows.push(["日期", "款号/工序", "件数", "单价", "金额", "来源"]);
-  M.detail.forEach((r) => rows.push([r.date, r.item, r.qty, fmtPrice(r.price), fmtMoney(r.amount), r.src]));
-  if (M.diffs.length) {
-    rows.push([]);
-    rows.push(["差异清单"]);
-    rows.push(["日期", "款号", nameOf("a") + "件数", nameOf("a") + "单价", nameOf("b") + "件数", nameOf("b") + "单价", "差额"]);
-    M.diffs.forEach((x) => rows.push([x.date, itemLabel(x.item), x.a.qty, fmtPrice(x.a.price), x.b.qty, fmtPrice(x.b.price),
-      fmtMoney(amtOf(x.a) - amtOf(x.b))]));
-  }
-  download("记件账本-月报-" + month + ".csv", toCSV(rows), "text/csv");
-}
+function exportReportCSV(){const m=computeMonth($('#rp-month').value||curMonth());const line=(date,d)=>[date,d.status,d.qtyA,fmtPrice(d.sumA),d.qtyB,fmtPrice(d.sumB),fmtPrice(Math.abs(d.sumA-d.sumB)),d.qty,fmtPrice(d.amount)];const rows=[['日期','状态',nameOf('a')+'件数','金额',nameOf('b')+'件数','金额','绝对差额',label()+'件数',label()+'金额'],line(m.month,m),...m.days.map(d=>line(d.date,d)),[],['日期','逐笔核对',nameOf('a')+'件数','单价',nameOf('b')+'件数','单价']];for(const d of m.days)for(const r of d.rows)rows.push([d.date,STATUS_TEXT[rowStatus(r)],r.a?.qty,r.a?fmtPrice(r.a.price):'',r.b?.qty,r.b?fmtPrice(r.b.price):'']);download('自动核对-'+m.month+'.csv',toCSV(rows),'text/csv')}
 
 async function importBlob(text) {
   let o = null;
@@ -1312,10 +790,10 @@ async function importBlob(text) {
     alert("文件格式不对"); return;
   }
 
-  const map = new Map(S.entries.map((e) => [e.id, e]));
+const map=new Map(S.entries.map(e=>[e.id,{...e}]));
   let added = 0, updated = 0;
   merged.entries.forEach((e) => {
-    if (!e || !e.id || !e.date || !e.item) return;
+if(!e||!/^[-\w]{1,100}$/.test(e.id)||!/^\d{4}-\d\d-\d\d$/.test(e.date)||!['a','b'].includes(e.by)||!toQty(e.qty)||!Number.isSafeInteger(e.price)||e.price<0||e.price>99999999)throw Error('备份记录格式不正确');e.item=String(e.item||'');
     const cur = map.get(e.id);
     if (!cur) {
       map.set(e.id, {
@@ -1325,7 +803,7 @@ async function importBlob(text) {
         ts: e.ts || Date.now(), upd: e.upd || e.ts || Date.now()
       });
       added++;
-    } else if ((e.upd || 0) > (cur.upd || 0)) {
+} else if(cur.by===e.by && e.upd>cur.upd){
       Object.assign(cur, {
         date: e.date, item: e.item, qty: Number(e.qty) || 0,
         price: Math.round(Number(e.price) || 0), note: e.note || "",
@@ -1335,20 +813,12 @@ async function importBlob(text) {
     }
   });
   S.entries = Array.from(map.values());
-  if (merged.checks && typeof merged.checks === "object") {
-    Object.keys(merged.checks).forEach((k) => {
-      if (!S.checks[k]) {
-        S.checks[k] = merged.checks[k];
-      } else if (S.checks[k].hash && merged.checks[k].hash && S.checks[k].hash !== merged.checks[k].hash) {
-        delete S.checks[k];   // 两边指纹不同，本日需重新核对
-      }
-    });
-  }
+
   await saveState();
   const el = $("#data-msg");
   el.className = "msg show good";
   el.textContent = "导入完成：新增 " + added + " 条，更新 " + updated + " 条，当前共 " + S.entries.length + " 条。";
-  renderEntry(); renderCheck(); renderReport(); renderData();
+renderEntry();renderCheck();renderReport();
 }
 
 /* ==================== 编辑弹窗 ==================== */
@@ -1359,34 +829,30 @@ function openEdit(id) {
   const e = S.entries.find((x) => x.id === id);
   if (!e) return;
   if (e.by !== S.me) {
-    alert("这是「" + nameOf(e.by) + "」的记录，你只能查看，不能直接改。\n需要订正请到「核对」页，用对方的密码授权。");
+alert('只能改自己的记录');
     return;
   }
   editingId = id;
   dlgBy = e.by;
   $("#dlg-title").textContent = "修改记录";
   $("#e-date").value = e.date;
-  $("#e-item").value = e.item;
+
   $("#e-qty").value = e.qty;
   $("#e-price").value = (e.price / 100).toFixed(2);
-  $("#e-note").value = e.note || "";
-  $$("#e-by button").forEach((b) => {
-    b.textContent = nameOf(b.dataset.by);
-    b.classList.toggle("on", b.dataset.by === dlgBy);
-  });
+
   $("#dlg").showModal();
 }
 function saveEdit() {
   const qty = toQty($("#e-qty").value);
   const price = toCents($("#e-price").value);
-  const item = $("#e-item").value.trim();
+
   if (qty == null || qty <= 0 || price == null || price < 0) {
     alert("请检查件数和单价");
     return;
   }
   updateEntry(editingId, {
     date: $("#e-date").value || todayStr(),
-    item, qty, price, note: $("#e-note").value.trim(), by: dlgBy
+qty,price
   });
   $("#dlg").close();
   if (curView === "check") renderCheck();
@@ -1402,49 +868,11 @@ function bind() {
   $("#f-qty").addEventListener("input", updateAmtPreview);
   $("#f-price").addEventListener("input", updateAmtPreview);
   $("#btn-add").addEventListener("click", submitEntry);
-  $("#f-date").addEventListener("change", renderEntry);
-
-  // 款号填好后自动带出上次单价
-  $("#f-item").addEventListener("change", () => {
-    const p = lastPriceOf($("#f-item").value.trim());
-    if (p != null && !$("#f-price").value) {
-      $("#f-price").value = (p / 100).toFixed(2);
-      updateAmtPreview();
-    }
-  });
-
-  $$("[data-setdate]").forEach((b) => b.addEventListener("click", () => {
-    $("#f-date").value = b.dataset.setdate === "today" ? todayStr() : shiftDay(todayStr(), -1);
-    renderEntry();
-  }));
-
-  $$("#f-by button").forEach((b) => b.addEventListener("click", async () => {
-    if (b.dataset.by === entryBy) return;
-    if (!(await verifyLogin(b.dataset.by))) {
-      renderEntry();
-      return;
-    }
-    entryBy = b.dataset.by;
-    S.me = entryBy;
-    saveState();
-    rememberSession();
-    renderEntry();
-  }));
-
-  $("#btn-switch").addEventListener("click", async () => {
-    const other = S.me === "a" ? "b" : "a";
-    if (!(await verifyLogin(other))) return;
-    S.me = other;
-    entryBy = S.me;
-    saveState();
-    rememberSession();
-    $("#who-now").textContent = nameOf(S.me);
-    renderEntry();
-    renderData();
-  });
-
-  // 回车提交
-  ["#f-item", "#f-qty", "#f-price", "#f-note"].forEach((sel) => {
+function syncDate(){const m=$('#f-date').value.slice(0,7);$('#ck-month').value=$('#rp-month').value=m;setFormMsg('');renderEntry()}
+ $('#f-date').onchange=syncDate;
+ $('#next-day').onclick=()=>{if($('#f-qty').value&&!confirm('这笔还没保存，放弃并跳转下一日？'))return;$('#f-date').value=shiftDay($('#f-date').value||todayStr(),1);$('#f-qty').value=$('#f-price').value='';updateAmtPreview();syncDate()};
+ $('#lock-now').onclick=async()=>{await writeChain;sessionStorage.removeItem(SESS);location.reload()};
+ ['#f-qty','#f-price'].forEach(sel=>{
     $(sel).addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); submitEntry(); } });
   });
 
@@ -1489,7 +917,7 @@ function bind() {
     S.mode = $("#s-mode").value;
     saveState();
     el.className = "msg show good";
-    el.textContent = newPw ? "已保存，密码已更新（记得告诉对方）" : "已保存";
+el.textContent='已保存';
     renderEntry(); renderCheck(); renderReport(); renderData();
   });
   $("#d-clear").addEventListener("click", () => {
@@ -1534,24 +962,7 @@ function bind() {
     sessionStorage.removeItem(SESS);
     location.reload();
   });
-  $("#d-demo").addEventListener("click", loadDemo);
-
-  // 全局委托
-  document.addEventListener("click", (ev) => {
-    const t = ev.target.closest("[data-edit],[data-adopt],[data-toggle-day]");
-    if (!t) return;
-    if (t.dataset.edit) openEdit(t.dataset.edit);
-    else if (t.dataset.adopt) {
-      const p = t.dataset.adopt.split("|");
-      adoptValue(p[0], Number(p[1]), p[2]);
-    } else if (t.dataset.toggleDay) toggleDayCheck(t.dataset.toggleDay);
-  });
-
-  // 弹窗
-  $$("#e-by button").forEach((b) => b.addEventListener("click", () => {
-    dlgBy = b.dataset.by;
-    $$("#e-by button").forEach((x) => x.classList.toggle("on", x.dataset.by === dlgBy));
-  }));
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-edit]');if(t)openEdit(t.dataset.edit)});
   $("#e-save").addEventListener("click", saveEdit);
   $("#e-cancel").addEventListener("click", () => $("#dlg").close());
   $("#e-del").addEventListener("click", () => {
@@ -1565,35 +976,7 @@ function bind() {
 }
 
 /* ==================== 演示数据 ==================== */
-function loadDemo() {
-  if (S.entries.length && !confirm("演示数据会追加到现有记录后面，继续吗？")) return;
-  const m = curMonth();
-  const day = (n) => m + "-" + pad(n);
-  const d = [
-    ["a", 8, "2/50", 20, 450], ["a", 8, "3号833673", 20, 150], ["a", 8, "021", 10, 120],
-    ["a", 8, "050P6P6", 20, 120], ["a", 9, "开35", 5, 150], ["a", 9, "017", 30, 120],
-    ["a", 10, "4包02", 30, 60], ["a", 10, "10斤全", 20, 150],
-    ["b", 8, "2/50", 20, 450], ["b", 8, "021", 10, 120], ["b", 8, "050P6P6", 20, 120],
-    ["b", 9, "开35", 5, 150], ["b", 9, "017", 30, 120], ["b", 9, "4包02", 30, 60],
-    ["b", 10, "10斤全", 20, 150], ["b", 10, "4包", 40, 60]
-  ];
-  const base = Date.now() - 100000;
-  d.forEach((x, i) => {
-    S.entries.push({
-      id: "demo" + i + "-" + Math.random().toString(36).slice(2, 7),
-      date: day(x[1]), item: x[2], qty: x[3], price: x[4],
-      note: "", by: x[0], ts: base + i, upd: base + i
-    });
-  });
-  // 故意造一处差异
-  const target = S.entries.find((e) => e.by === "b" && e.item === "4包" && e.date === day(10));
-  if (target) target.qty = 30;
-  saveState();
-  renderEntry(); renderCheck(); renderReport(); renderData();
-  alert("演示数据已载入（含 1 处故意造的差异，可在「核对」页看到）。可在「数据」页清空。");
-}
 
-/* ==================== 锁屏 / 启动 ==================== */
 function lockErr(msg) { $("#lock-err").textContent = msg || ""; }
 
 function renderLockSetup() {
